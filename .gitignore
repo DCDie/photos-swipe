@@ -1,0 +1,10 @@
+classes/
+dex/
+gen/
+compiled.zip
+out/
+site/*.apk
+.DS_Store
+ks.jks
+*.jks
+logs/

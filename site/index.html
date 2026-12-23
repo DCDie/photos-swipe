@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d0f12">
+<title>Photos Swipe — свайп-чистка Google Фото для Android</title>
+<meta name="description" content="Android-приложение для разбора Google Фото свайпами: влево — в корзину, вправо — оставить. Неофициальное, с открытым кодом.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Photos Swipe — свайп-чистка Google Фото">
+<meta property="og:description" content="Свайп влево — в корзину Google Фото, вправо — оставить. APK для Android 7.0+.">
+<meta property="og:url" content="https://dcdie.github.io/photos-swipe/">
+<meta property="og:image" content="https://dcdie.github.io/photos-swipe/icon.png">
+<link rel="icon" href="icon.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d0f12;color:#e6e8eb;font:16px/1.55 system-ui,Roboto,sans-serif}
+main{max-width:34rem;margin:0 auto;padding:40px 20px 48px}
+header{text-align:center}
+header img{border-radius:22px}
+h1{font-size:30px;margin:12px 0 8px}
+h2{font-size:20px;margin:0 0 12px}
+p{margin:0 0 12px}
+a{color:#7aa7ff}
+:focus-visible{outline:3px solid #e6e8eb;outline-offset:3px}
+.swipes{display:flex;gap:12px;justify-content:center;margin:20px 0;padding:0;list-style:none}
+.swipes li{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;margin:0;background:#16181c;border:1px solid #23272e;border-radius:24px}
+.swipes svg{width:28px;height:28px}
+.del{color:#ff5c5c}
+.keep{color:#34d399}
+.btn{display:flex;align-items:center;justify-content:center;min-height:60px;border-radius:30px;background:#2f6feb;color:#fff;font-size:20px;font-weight:700;text-decoration:none}
+.meta,footer{color:#9aa3af;font-size:14px;text-align:center}
+.meta{margin:12px 0 4px}
+.sha{color:#9aa3af;font-size:12px;text-align:center;overflow-wrap:anywhere}
+.sha code{user-select:all}
+section{margin-top:24px;padding:20px;background:#16181c;border:1px solid #23272e;border-radius:24px}
+section ul,section ol{margin:0;padding-left:20px}
+section li+li{margin-top:6px}
+footer{margin-top:28px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<img src="icon.png" width="96" height="96" alt="">
+<h1>Photos Swipe</h1>
+<p>Разбирайте Google Фото свайпами: влево — снимок уходит в корзину Google Фото (30 дней можно восстановить), вправо — остаётся.</p>
+</header>
+
+<ul class="swipes">
+<li class="del"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg><span>← В корзину</span></li>
+<li class="keep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Оставить →</span></li>
+</ul>
+
+<a class="btn" href="photos-swipe.apk" download>Скачать APK</a>
+<p class="meta">Версия __VERSION__ · __SIZE__ · сборка __DATE__ (__COMMIT__)</p>
+<p class="sha">SHA-256: <code>__SHA256__</code></p>
+
+<section>
+<h2>Как установить</h2>
+<ol>
+<li>Нужен Android 7.0 или новее.</li>
+<li>Скачайте APK на телефон и откройте файл.</li>
+<li>Если Android попросит, разрешите установку из этого источника (браузера или файлового менеджера).</li>
+<li>Play Protect может предупредить о приложении не из Google Play. Если доверяете источнику, откройте «Подробнее» и выберите «Всё равно установить».</li>
+</ol>
+</section>
+
+<section>
+<h2>Возможности</h2>
+<ul>
+<li>Свайпы и кнопки «Удалить» и «Оставить»</li>
+<li>Целое фото без обрезки, дата, метки «Видео» и «Серия»</li>
+<li>Полноэкранный просмотр фото с зумом и видео</li>
+<li>Очередь и история сохраняются после перезапуска</li>
+<li>Только перемещение в корзину; корзина открывается прямо в приложении</li>
+</ul>
+</section>
+
+<section>
+<h2>Важно знать</h2>
+<p>Вход выполняется на странице самого Google внутри приложения. Приложение не отправляет ваши данные ни на какие другие серверы.</p>
+<p>Приложение рассчитано на русский интерфейс Google Фото. Если Google изменит разметку или подписи кнопок, удаление может перестать работать.</p>
+<p>Это неофициальное приложение, оно не связано с Google и не одобрено им.</p>
+</section>
+
+<footer>
+<p><a href="https://github.com/DCDie/photos-swipe">Исходный код на GitHub</a></p>
+</footer>
+</main>
+</body>
+</html>
