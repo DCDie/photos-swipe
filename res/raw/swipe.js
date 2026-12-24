@@ -13,6 +13,8 @@
     var re = isMenu ? /^только текущ/i : /^(удалить|переместить|в корзину)/i;
     return texts.findIndex(function (t) { return re.test(String(t).trim()); });
   }
+  // только «Восстановить»: рядом на странице «Удалить навсегда»; -1 = ничего не нажимать
+  function pickRestore(labels) { return labels.indexOf('Восстановить'); }
   function decide(dx, dy, vx, width) {
     var ax = Math.abs(dx);
     var far = ax > Math.min(110, width * 0.28);
@@ -27,7 +29,7 @@
     return { s: s, x: clamp(px - (px - v.x) * k + dx, box.cw, box.w), y: clamp(py - (py - v.y) * k + dy, box.ch, box.h) };
   }
   if (typeof window === 'undefined') {
-    module.exports = { parseLabel: parseLabel, bigUrl: bigUrl, pickChoice: pickChoice, decide: decide, zoomView: zoomView };
+    module.exports = { parseLabel: parseLabel, bigUrl: bigUrl, pickChoice: pickChoice, pickRestore: pickRestore, decide: decide, zoomView: zoomView };
     return;
   }
 
@@ -106,8 +108,8 @@
     document.documentElement.appendChild(f); // не в body: Google может перерисовать его детей
     return f;
   }
-  async function withFrame(id, fn) {
-    var f = makeFrame('/photo/' + id + '?hl=ru'); // hl=ru — детерминированные подписи кнопок
+  async function withFrame(id, fn, kind) {
+    var f = makeFrame('/' + (kind || 'photo') + '/' + id + '?hl=ru'); // hl=ru — детерминированные подписи кнопок
     try { return await fn(f); } finally { f.remove(); }
   }
   function look(f) {
@@ -143,9 +145,9 @@
   }
   // .click() Google игнорирует — нужна полная цепочка событий из окна фрейма.
   // Перед КАЖДЫМ тапом проверяем id: после удаления просмотрщик сам листает на следующее фото.
-  function tap(f, el, id) {
+  function tap(f, el, id, kind) {
     var s = look(f);
-    if (!s || !at(s.path, 'photo', id) || !el.isConnected) return false;
+    if (!s || !at(s.path, kind || 'photo', id) || !el.isConnected) return false;
     var r = el.getBoundingClientRect(), w = s.w;
     var o = { bubbles: true, cancelable: true, composed: true, view: w, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0, detail: 1 };
     [['PointerEvent', 'pointerdown'], ['MouseEvent', 'mousedown'], ['PointerEvent', 'pointerup'], ['MouseEvent', 'mouseup'], ['MouseEvent', 'click']]
@@ -231,13 +233,87 @@
     } finally { working = false; }
   }
 
+  // ===== восстановление из корзины =====
+  async function restoreOne(id) {
+    var t0 = Date.now(), tapped = false;
+    function step(m) { pushLog('RESTORE', id.slice(0, 10) + ' ' + m + ' +' + (Date.now() - t0) + 'ms'); }
+    var ok = await withFrame(id, async function (f) {
+      function button(s) {
+        var els = all(s.d, 'button[aria-label="Восстановить"]');
+        return els[pickRestore(els.map(function (e) { return e.getAttribute('aria-label'); }))];
+      }
+      var state = await watch(f, 15000, function (s) {
+        if (at(s.path, 'photo', id)) return 'restored';
+        if (at(s.path, 'trash', id) && button(s)) return 'ready';
+      });
+      step(state || 'no button');
+      if (state !== 'ready') return state === 'restored';
+      var s = look(f), b = s && button(s);
+      if (s) s.w.performance.setResourceTimingBufferSize(3000);
+      if (!b || !tap(f, b, id, 'trash')) { step('no tap'); return false; }
+      tapped = true;
+      return !!(await watch(f, 6000, function (s) {
+        return trashRpc(s.w, id) && (s.path.indexOf(id) === -1 || /восстановлен/i.test(s.d.body.innerText));
+      }));
+    }, 'trash');
+    if (!ok && tapped) {
+      ok = !!(await withFrame(id, function (f) {
+        // фото из корзины ~1,5 с выглядит обычным, потом Google уводит на /trash/ — ждём, что не уведёт
+        var since = 0;
+        return watch(f, 14000, function (s) {
+          if (!at(s.path, 'photo', id) || !all(s.d, 'button[aria-label="В корзину"]')[0]) since = 0;
+          else if (!since) since = Date.now();
+          return since && Date.now() - since > 4000;
+        });
+      }));
+      step('verify ' + ok);
+    }
+    step(ok ? 'OK' : 'FAIL');
+    return ok;
+  }
+  var restoring = [], restored = {}, restoreBusy = false;
+  function enqueueRestore(id) {
+    if (restored[id] || restoring.indexOf(id) !== -1) return;
+    restoring.push(id); markTile(id); restoreWorker();
+  }
+  async function restoreWorker() {
+    if (restoreBusy) return;
+    restoreBusy = true;
+    try {
+      while (restoring.length) {
+        while (!navigator.onLine || document.hidden) await sleep(1000);
+        var id = restoring[0], ok = false;
+        try { ok = await restoreOne(id); }
+        catch (e) {
+          if (e === AUTH) {
+            pushLog('RESTORE', 'сессия истекла');
+            restoring.splice(0).forEach(markTile);
+            toast('Войдите в аккаунт заново');
+            break;
+          }
+          pushLog('ERR', 'restore: ' + (e && e.message || e));
+        }
+        restoring.shift();
+        if (ok) {
+          restored[id] = 1;
+          delete store.done[id]; store.kept[id] = 1; saveStore();
+          // после трёх неудач удаления фото могло вернуться в очередь, хотя уже лежало в корзине
+          var i = queue.findIndex(function (q) { return q.id === id; });
+          if (i !== -1) { queue.splice(i, 1); saveQueue(); sync(); }
+        }
+        markTile(id);
+        toast(ok ? 'Фото возвращено' : 'Не удалось вернуть фото');
+      }
+    } finally { restoreBusy = false; }
+  }
+
   // ===== скан сетки =====
   var scanning = false, found = 0, rewind = false;
-  function findScroller() {
-    var best = null;
-    document.querySelectorAll('*').forEach(function (el) {
+  function findScroller(doc) {
+    var best = null, d = doc || document;
+    d.querySelectorAll('*').forEach(function (el) {
       if (el.scrollHeight - el.clientHeight > 150 && (!best || el.scrollHeight > best.scrollHeight) &&
-        !app.contains(el) && /auto|scroll/.test(getComputedStyle(el).overflowY)) best = el;
+        !app.contains(el) && /auto|scroll/.test(d.defaultView.getComputedStyle(el).overflowY)) best = el;
     });
     return best;
   }
@@ -316,6 +392,7 @@
   var I_DOTS = icon('M12 5h.01M12 12h.01M12 19h.01');
   var I_X = icon('M6 6l12 12M18 6L6 18');
   var I_PLAY = icon('M8 5l11 7-11 7z');
+  var I_UNDO = icon('M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11');
 
   var CSS = [
     ':where(#gs-app,#gs-app *){box-sizing:border-box;margin:0;padding:0}',
@@ -362,16 +439,25 @@
     '#gs-app .gs-round svg{width:28px;height:28px}',
     '.gs-toast{position:absolute;z-index:20;left:16px;right:16px;bottom:128px;padding:12px 16px;border-radius:12px;background:#16181c;border:1px solid #23272e;text-align:center}',
     '.gs-layer{position:absolute;inset:0}',
-    '.gs-viewer{z-index:5;background:#0d0f12}',
-    '.gs-viewer iframe{width:100%;height:100%;border:0}',
-    '.gs-viewer .gs-spin{position:absolute;left:calc(50% - 16px);top:calc(50% - 16px)}',
-    '#gs-app .gs-close{position:absolute;bottom:24px;left:50%;margin-left:-70px;width:140px}',
+    '.gs-trash{z-index:5;background:#0d0f12;display:flex;flex-direction:column}',
+    '.gs-tscroll{flex:1;min-height:0;overflow:auto;padding:6px}',
+    '.gs-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}',
+    '.gs-tile{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:#16181c}',
+    '#gs-app .gs-open{position:absolute;inset:0;width:100%;height:100%}',
+    '.gs-open img:not([src]){visibility:hidden}',
+    '.gs-open img{width:100%;height:100%;object-fit:cover}',
+    '#gs-app .gs-mark{position:absolute;left:6px;top:6px;width:16px;height:16px;fill:#fff;color:#fff;filter:drop-shadow(0 0 3px #000)}',
+    '#gs-app .gs-undo{position:absolute;right:4px;bottom:4px;width:44px;height:44px;border-radius:50%;background:rgba(13,15,18,.7);color:#fff;display:flex;align-items:center;justify-content:center}',
+    '.gs-tile .gs-spin{display:none;position:absolute;left:calc(50% - 16px);top:calc(50% - 16px)}',
+    '.gs-busy .gs-spin{display:block}',
+    '.gs-tstate{display:flex;flex-direction:column;align-items:center;gap:16px;padding:24px;text-align:center}',
     '.gs-view{z-index:5;background:#000;overflow:hidden}',
     '.gs-zoom{position:absolute;inset:0;touch-action:none}',
     '.gs-zoom img,.gs-view video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}',
     '.gs-view .gs-spin{position:absolute;left:calc(50% - 16px);top:calc(50% - 16px);pointer-events:none;border-top-color:#fff;background:rgba(13,15,18,.6);box-shadow:0 0 0 14px rgba(13,15,18,.6)}',
     '.gs-view .gs-nopic{pointer-events:none}',
     '#gs-app .gs-x{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.55);color:#fff}',
+    '#gs-app .gs-unrestore{position:absolute;top:8px;left:8px;min-height:44px;background:rgba(0,0,0,.55);color:#fff}',
     '.gs-sheetwrap{z-index:6;background:rgba(0,0,0,.6);display:flex;flex-direction:column;justify-content:flex-end}',
     '.gs-sheet{background:#16181c;border-top:1px solid #23272e;border-radius:24px 24px 0 0;padding:8px 8px 16px;max-height:100%;overflow:auto}',
     '#gs-app .gs-item{display:block;width:100%;min-height:52px;padding:0 16px;text-align:left;border-bottom:1px solid #23272e}',
@@ -383,6 +469,7 @@
     '.gs-log{z-index:7;background:#0d0f12;display:flex;flex-direction:column}',
     '.gs-loghead{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 16px;border-bottom:1px solid #23272e}',
     '.gs-loghead h2{flex:1;font-size:17px}',
+    '.gs-loghead h2 .gs-muted{font-weight:400}',
     '.gs-log pre{flex:1;overflow:auto;padding:12px 16px;font:11px/1.5 ui-monospace,monospace;white-space:pre-wrap;word-break:break-all;user-select:text;-webkit-user-select:text}',
     '.gs-onb{z-index:8;background:#0d0f12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:32px;text-align:center}',
     '.gs-onb h1{font-size:26px}',
@@ -404,7 +491,7 @@
     '<div class="gs-actions">' + roundBtn('left', 'gs-red', I_TRASH, 'Удалить') + roundBtn('right', 'gs-green', I_CHECK, 'Оставить') + '</div></div>' +
     '<div class="gs-toast" id="gs-toast" role="status" hidden></div>';
 
-  var app, main, stage, topCard, underCard, viewer = null, sheet = null, logBox = null, onb = null, toastTimer = 0, busy = false, drag = null;
+  var app, main, stage, topCard, underCard, viewer = null, sheet = null, logBox = null, trashBox = null, onb = null, toastTimer = 0, busy = false, drag = null;
   function q(sel) { return app.querySelector(sel); }
   function node(cls, html) {
     var d = document.createElement('div');
@@ -426,6 +513,7 @@
     st.querySelector('button').hidden = scanning;
     q('#gs-statetext').textContent = scanning ? 'Собираю фото…' : get('gs_scan_y') === 'end' ? 'Всё разобрано' : 'Фото не найдены';
     app.querySelectorAll('.gs-round').forEach(function (b) { b.disabled = !topCard.gsItem; });
+    trashHint();
   }
 
   // ===== карточки =====
@@ -566,8 +654,8 @@
 
   // ===== слои: просмотрщик, меню, журнал, онбординг =====
   // у просмотрщика фокус на самом слое: программный фокус кнопки рисовал кольцо поверх фото; Tab доходит до кнопки с кольцом
-  function show(el) { app.appendChild(el); main.inert = true; var f = el.hasAttribute('tabindex') ? el : el.querySelector('button'); if (f) f.focus(); }
-  function unshow(el) { el.remove(); main.inert = !!(viewer || sheet || logBox || onb); }
+  function show(el) { app.appendChild(el); main.inert = true; if (trashBox && el !== trashBox) trashBox.inert = true; var f = el.hasAttribute('tabindex') ? el : el.querySelector('button'); if (f) f.focus(); }
+  function unshow(el) { el.remove(); main.inert = !!(viewer || sheet || logBox || trashBox || onb); if (trashBox) trashBox.inert = !!viewer; }
 
   function closeViewer() {
     var el = viewer;
@@ -575,22 +663,13 @@
     if (el.gsClose) el.gsClose();
     unshow(el);
   }
-  // корзина Google — единственное, что открывается страницей Google (там восстанавливают фото)
-  function openTrash() {
-    if (viewer) return;
-    var el = node('gs-layer gs-viewer', '<div class="gs-spin"></div><iframe title="Корзина Google Фото"></iframe><button class="gs-btn gs-close" data-act="close">Закрыть</button>');
-    el.tabIndex = -1;
-    var f = el.querySelector('iframe');
-    f.onload = function () { el.querySelector('.gs-spin').hidden = true; };
-    f.src = '/trash?hl=ru';
-    viewer = el;
-    show(el);
-  }
-  function openItem(item) {
+  function openItem(item, trashed) {
     if (viewer) return;
     var video = item.video || parseLabel(item.label).video;
     var el = node('gs-layer gs-view', (video ? '<video playsinline controlslist="nofullscreen nodownload noremoteplayback" disablepictureinpicture></video>' : '<div class="gs-zoom"><img alt=""></div>') +
-      '<div class="gs-spin"></div><div class="gs-nopic" hidden></div><button class="gs-ibtn gs-x" data-act="close" aria-label="Закрыть">' + I_X + '</button>');
+      '<div class="gs-spin"></div><div class="gs-nopic" hidden></div><button class="gs-ibtn gs-x" data-act="close" aria-label="Закрыть">' + I_X + '</button>' +
+      (trashed ? '<button class="gs-btn gs-unrestore" data-act="restore">Вернуть из корзины</button>' : ''));
+    el.gsId = item.id;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', video ? 'Видео' : 'Фото');
     el.tabIndex = -1;
     viewer = el;
@@ -695,10 +774,105 @@
     el.gsClose = function () { img.onload = img.onerror = hd.onload = null; };
   }
 
+  // ===== корзина: свой экран поверх скрытого iframe со списком Google =====
+  function openTrash() {
+    if (trashBox) return;
+    var box = node('gs-layer gs-trash', '<div class="gs-loghead"><h2>Корзина<div class="gs-muted"></div></h2>' +
+      '<button class="gs-ibtn" data-act="close" aria-label="Закрыть">' + I_X + '</button></div>' +
+      '<div class="gs-tscroll"><div class="gs-grid"></div><div class="gs-tstate" aria-live="polite"><div class="gs-spin"></div><p></p>' +
+      '<button class="gs-btn gs-primary" data-act="retry">Повторить</button></div></div>');
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Корзина');
+    trashBox = box;
+    trashHint();
+    show(box);
+    loadTrash(box);
+  }
+  function closeTrash() { var el = trashBox; trashBox = null; unshow(el); }
+  function trashHint() {
+    if (trashBox) trashBox.querySelector('h2 .gs-muted').textContent = 'Нажмите на фото, чтобы посмотреть, или на стрелку, чтобы вернуть' +
+      (pending.length ? ' · ещё удаляется: ' + pending.length : '');
+  }
+  function trashState(box, state) {
+    var st = box.querySelector('.gs-tstate');
+    box.gsState = state = state || box.gsState;
+    st.querySelector('.gs-spin').hidden = state !== 'loading';
+    st.querySelector('p').textContent = state === 'fail' ? 'Не удалось открыть корзину' : state === 'done' && !box.querySelector('.gs-tile') ? 'Корзина пуста' : '';
+    st.querySelector('button').hidden = state !== 'fail';
+  }
+  function markTile(id) {
+    var t = trashBox && trashBox.querySelector('[data-id="' + id + '"]');
+    if (!t) return;
+    if (restored[id]) { t.remove(); trashState(trashBox); return; }
+    var on = restoring.indexOf(id) !== -1;
+    t.classList.toggle('gs-busy', on);
+    t.querySelectorAll('button').forEach(function (b) { b.disabled = on; });
+  }
+  function addTiles(box, d) {
+    var grid = box.querySelector('.gs-grid'), blank = false;
+    d.querySelectorAll('a[href*="/trash/"]').forEach(function (a) {
+      var m = a.getAttribute('href').match(/\/trash\/([A-Za-z0-9_-]+)/);
+      if (!m || restored[m[1]] || pending.some(function (p) { return p.id === m[1]; })) return;
+      var id = m[1], t = grid.querySelector('[data-id="' + id + '"]');
+      if (t && t.gsItem.thumb) return;
+      var label = a.getAttribute('aria-label') || '', video = parseLabel(label).video, thumb = thumbOf(a);
+      if (!t) {
+        t = node('gs-tile', '<button class="gs-open" data-act="view"><img alt="" loading="lazy">' + (video ? I_PLAY.replace('<svg ', '<svg class="gs-mark" ') : '') + '</button>' +
+          '<button class="gs-undo" data-act="undo" aria-label="Вернуть">' + I_UNDO + '</button><div class="gs-spin"></div>');
+        t.dataset.id = id;
+        t.gsItem = { id: id, thumb: '', video: video, label: label };
+        t.querySelector('.gs-open').setAttribute('aria-label', label || (video ? 'Видео' : 'Фото'));
+        grid.appendChild(t);
+        markTile(id);
+      }
+      if (!thumb) { blank = true; return; }
+      t.gsItem.thumb = thumb;
+      var img = t.querySelector('img');
+      img.onerror = function () { img.onerror = null; img.src = thumb; };
+      img.src = thumb.split('=')[0] + '=s400-k-rw-no?authuser=0';
+    });
+    return blank;
+  }
+  async function loadTrash(box) {
+    trashState(box, 'loading');
+    if (!navigator.onLine) return trashState(box, 'fail');
+    var f = makeFrame('/trash?hl=ru'), state = 'fail';
+    f.style.height = '1600px'; // выше фрейм — больше плиток за шаг
+    try {
+      var found = await watch(f, 15000, function (s) {
+        return trashBox !== box || !!s.d.querySelector('a[href*="/trash/"]');
+      });
+      var s = look(f);
+      // shortcut: пустую корзину узнаём по странице без плиток за 15 с; появится надёжный признак — проверять его
+      if (!found && s && s.path.indexOf('/trash') !== -1 && /корзин/i.test(s.d.body.innerText)) state = 'done';
+      var scroller = null, still = 0, wait = 0;
+      while (found && trashBox === box) {
+        if (!(s = look(f))) break;
+        if (!document.hidden) {
+          // Google подгружает миниатюры с задержкой: уйдём раньше — плитка останется пустой
+          if (addTiles(box, s.d) && ++wait < 10) { await sleep(350); continue; }
+          wait = 0;
+          var view = box.querySelector('.gs-tscroll');
+          // дальше листаем, только когда до конца нашей сетки меньше двух экранов
+          if (view.scrollHeight - view.scrollTop - view.clientHeight <= 2 * view.clientHeight) {
+            if (!scroller || !scroller.isConnected) scroller = findScroller(s.d);
+            var before = scroller ? scroller.scrollTop : 0;
+            if (scroller) scroller.scrollTop += scroller.clientHeight * 0.9;
+            if (scroller && scroller.scrollTop > before) still = 0;
+            else if (++still >= 6) { state = 'done'; break; }
+          }
+        }
+        await sleep(350);
+      }
+    } catch (e) {
+      pushLog('ERR', 'trash: ' + (e && e.message || e));
+    } finally { f.remove(); }
+    if (trashBox === box) trashState(box, state);
+  }
+
   function openSheet() {
     var item = function (a, text, cls) { return '<button class="gs-item ' + (cls || '') + '" data-act="' + a + '">' + text + '</button>'; };
     sheet = node('gs-layer gs-sheetwrap', '<div class="gs-sheet" role="dialog" aria-modal="true" aria-label="Меню">' +
-      item('rescan', 'Найти новые фото') + item('trash', 'Корзина Google Фото') + item('log', 'Журнал') + item('askout', 'Выйти из аккаунта', 'gs-red') +
+      item('rescan', 'Найти новые фото') + item('trash', 'Корзина') + item('log', 'Журнал') + item('askout', 'Выйти из аккаунта', 'gs-red') +
       '<div class="gs-muted">Удалено: ' + Object.keys(store.done).length + ' · Оставлено: ' + Object.keys(store.kept).length + '</div></div>');
     sheet.addEventListener('click', function (e) { if (e.target === sheet) closeSheet(); });
     show(sheet);
@@ -747,6 +921,7 @@
     else if (logBox) closeLog();
     else if (sheet) closeSheet();
     else if (viewer) closeViewer();
+    else if (trashBox) closeTrash();
     else return false;
     return true;
   };
@@ -759,6 +934,10 @@
     closesheet: closeSheet,
     rescan: function () { closeSheet(); rescan(); },
     trash: function () { closeSheet(); openTrash(); },
+    retry: function () { loadTrash(trashBox); },
+    view: function (b) { openItem(b.parentNode.gsItem, true); },
+    undo: function (b) { enqueueRestore(b.parentNode.gsItem.id); },
+    restore: function () { var id = viewer.gsId; closeViewer(); enqueueRestore(id); },
     log: function () { closeSheet(); openLog(); },
     askout: askLogout,
     logout: function () { stopped = true; closeSheet(); flushLog(); window.AndroidSwipe.logout(); },
@@ -776,7 +955,7 @@
     topCard.className = 'gs-card gs-top'; underCard.className = 'gs-card gs-under';
     app.addEventListener('click', function (e) {
       var b = e.target.closest('[data-act]');
-      if (b) ACTIONS[b.dataset.act]();
+      if (b) ACTIONS[b.dataset.act](b);
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') window.__gsBack(); });
     document.addEventListener('visibilitychange', flushLog);

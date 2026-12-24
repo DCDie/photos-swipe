@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const mod = { exports: {} };
 new Function('module', readFileSync(new URL('../res/raw/swipe.js', import.meta.url), 'utf8'))(mod);
-const { parseLabel, bigUrl, pickChoice, decide, zoomView } = mod.exports;
+const { parseLabel, bigUrl, pickChoice, pickRestore, decide, zoomView } = mod.exports;
 
 const n = '\u00a0';
 assert.deepEqual(parseLabel(`Фотография${n}– Вертикальная ориентация${n}– 28${n}сент. 2026${n}г., 19:44:33`),
@@ -20,6 +20,9 @@ assert.equal(pickChoice(true, ['Все фото (2)', 'Только текуще
 assert.equal(pickChoice(true, ['Все фото (2)']), -1);
 assert.equal(pickChoice(false, ['Отмена', ' Удалить ']), 1);
 assert.equal(pickChoice(false, ['Отмена']), -1);
+
+assert.equal(pickRestore(['Удалить навсегда', 'Восстановить']), 1);
+assert.equal(pickRestore(['Очистить корзину', 'Удалить навсегда', 'Восстановить все']), -1);
 
 assert.equal(decide(-120, 0, 0, 411), 'left');
 assert.equal(decide(100, 0, 0, 411), '');
