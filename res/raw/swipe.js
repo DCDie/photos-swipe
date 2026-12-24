@@ -326,6 +326,7 @@
     '#gs-app button:active{transform:scale(.96)}',
     '#gs-app button:disabled{opacity:.35}',
     '#gs-app :focus-visible{outline:2px solid #2f6feb;outline-offset:2px}',
+    '#gs-app .gs-layer:focus{outline:none}',
     '#gs-app svg{width:24px;height:24px;flex:none}',
     '.gs-main{display:flex;flex-direction:column;height:100%}',
     '.gs-head{height:56px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 16px;font-variant-numeric:tabular-nums}',
@@ -344,6 +345,8 @@
     '.gs-cap{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:40px 16px 14px;background:linear-gradient(transparent,rgba(13,15,18,.9))}',
     '.gs-chip{display:flex;align-items:center;gap:4px;padding:3px 10px;border-radius:12px;background:rgba(13,15,18,.8);font-size:12px}',
     '#gs-app .gs-chip svg{width:12px;height:12px}',
+    '.gs-play{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(13,15,18,.6);color:#fff;display:flex;align-items:center;justify-content:center;pointer-events:none}',
+    '#gs-app .gs-play svg{width:28px;height:28px;fill:currentColor}',
     '.gs-tint{opacity:0;pointer-events:none}',
     '.gs-stamp{position:absolute;top:24px;padding:6px 14px;border:3px solid;border-radius:10px;background:rgba(13,15,18,.8);font-size:22px;font-weight:700;opacity:0;pointer-events:none}',
     '.gs-del{right:18px;color:#ff5c5c;transform:rotate(10deg)}',
@@ -366,7 +369,7 @@
     '.gs-view{z-index:5;background:#000;overflow:hidden}',
     '.gs-zoom{position:absolute;inset:0;touch-action:none}',
     '.gs-zoom img,.gs-view video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}',
-    '.gs-view .gs-spin{position:absolute;left:calc(50% - 16px);top:calc(50% - 16px);pointer-events:none}',
+    '.gs-view .gs-spin{position:absolute;left:calc(50% - 16px);top:calc(50% - 16px);pointer-events:none;border-top-color:#fff;background:rgba(13,15,18,.6);box-shadow:0 0 0 14px rgba(13,15,18,.6)}',
     '.gs-view .gs-nopic{pointer-events:none}',
     '#gs-app .gs-x{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.55);color:#fff}',
     '.gs-sheetwrap{z-index:6;background:rgba(0,0,0,.6);display:flex;flex-direction:column;justify-content:flex-end}',
@@ -388,6 +391,7 @@
 
   var CARD = '<div class="gs-card" tabindex="0" role="button" aria-label="Открыть на весь экран"><div class="gs-pic"></div>' +
     '<div class="gs-nopic" hidden>Превью недоступно</div>' +
+    '<div class="gs-play" hidden>' + I_PLAY + '</div>' +
     '<div class="gs-cap"><span class="gs-date"></span><span class="gs-chip gs-video">' + I_PLAY + 'Видео</span><span class="gs-chip gs-series"></span></div>' +
     '<div class="gs-tint"></div><div class="gs-stamp gs-del">УДАЛИТЬ</div><div class="gs-stamp gs-keep">ОСТАВИТЬ</div></div>';
   function roundBtn(act, cls, ic, text) {
@@ -430,7 +434,9 @@
     if (item) {
       var info = parseLabel(item.label);
       card.querySelector('.gs-date').textContent = info.date;
-      card.querySelector('.gs-video').hidden = !(item.video || info.video);
+      var video = item.video || info.video;
+      card.querySelector('.gs-video').hidden = !video;
+      card.querySelector('.gs-play').hidden = !(video && item.thumb);
       var series = card.querySelector('.gs-series');
       series.hidden = !info.stack; series.textContent = 'Серия · ' + info.stack;
     }
@@ -559,7 +565,8 @@
   }
 
   // ===== слои: просмотрщик, меню, журнал, онбординг =====
-  function show(el, focus) { app.appendChild(el); main.inert = true; var f = el.querySelector(focus || 'button'); if (f) f.focus(); }
+  // у просмотрщика фокус на самом слое: программный фокус кнопки рисовал кольцо поверх фото; Tab доходит до кнопки с кольцом
+  function show(el) { app.appendChild(el); main.inert = true; var f = el.hasAttribute('tabindex') ? el : el.querySelector('button'); if (f) f.focus(); }
   function unshow(el) { el.remove(); main.inert = !!(viewer || sheet || logBox || onb); }
 
   function closeViewer() {
@@ -572,6 +579,7 @@
   function openTrash() {
     if (viewer) return;
     var el = node('gs-layer gs-viewer', '<div class="gs-spin"></div><iframe title="Корзина Google Фото"></iframe><button class="gs-btn gs-close" data-act="close">Закрыть</button>');
+    el.tabIndex = -1;
     var f = el.querySelector('iframe');
     f.onload = function () { el.querySelector('.gs-spin').hidden = true; };
     f.src = '/trash?hl=ru';
@@ -581,9 +589,10 @@
   function openItem(item) {
     if (viewer) return;
     var video = item.video || parseLabel(item.label).video;
-    var el = node('gs-layer gs-view', (video ? '<video controls autoplay playsinline></video>' : '<div class="gs-zoom"><img alt=""></div>') +
+    var el = node('gs-layer gs-view', (video ? '<video playsinline controlslist="nofullscreen nodownload noremoteplayback" disablepictureinpicture></video>' : '<div class="gs-zoom"><img alt=""></div>') +
       '<div class="gs-spin"></div><div class="gs-nopic" hidden></div><button class="gs-ibtn gs-x" data-act="close" aria-label="Закрыть">' + I_X + '</button>');
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', video ? 'Видео' : 'Фото');
+    el.tabIndex = -1;
     viewer = el;
     show(el);
     function done(error) {
@@ -598,10 +607,17 @@
   function playVideo(el, thumb, done) {
     var v = el.querySelector('video'), base = thumb.split('=')[0], list = ['=m22', '=dv'], i = 0, timer = 0;
     function release() { clearTimeout(timer); v.pause(); v.removeAttribute('src'); v.load(); }
+    // до первого кадра только постер и спиннер: родная кнопка ▶ под спиннером выглядит так, будто её надо нажать
+    function reveal() { v.controls = true; done(); }
     function attempt() {
-      if (i >= list.length) { release(); return done('Видео не удалось загрузить'); }
+      v.controls = false;
+      el.querySelector('.gs-spin').hidden = false;
+      if (i >= list.length) { release(); v.removeAttribute('poster'); return done('Видео не удалось загрузить'); }
       timer = setTimeout(function () { fail('timeout'); }, 20000);
       v.src = base + list[i] + '?authuser=0';
+      var p = v.play();
+      // автозапуск запрещён — отдаём управление; остальные отказы разбирает onerror
+      if (p) p.catch(function (e) { if (e.name === 'NotAllowedError') reveal(); });
     }
     function fail(code) {
       clearTimeout(timer);
@@ -609,11 +625,13 @@
       i++; attempt();
     }
     v.onerror = function () { if (i < list.length) fail(v.error && v.error.code); };
-    v.onloadedmetadata = function () { clearTimeout(timer); pushLog('VIDEO', list[i] + ' ok'); done(); };
+    v.onloadedmetadata = function () { clearTimeout(timer); pushLog('VIDEO', list[i] + ' ok'); };
+    v.onplaying = reveal;
+    v.oncanplay = function () { if (v.paused) reveal(); };
     function hide() { if (document.hidden) v.pause(); }
     document.addEventListener('visibilitychange', hide);
     el.gsClose = function () {
-      v.onerror = v.onloadedmetadata = null;
+      v.onerror = v.onloadedmetadata = v.onplaying = v.oncanplay = null;
       document.removeEventListener('visibilitychange', hide);
       release();
     };
@@ -766,15 +784,15 @@
     document.body.appendChild(app);
     // Google может заменить детей body — возвращаем тот же элемент
     setInterval(function () {
-      var bg = document.getElementById('gs-bg');
-      if (bg) bg.remove();
       if (!app.isConnected && document.body) document.body.appendChild(app);
     }, 1000);
-    var bg = document.getElementById('gs-bg');
-    if (bg) bg.remove();
     pushLog('BOOT', 'queue=' + queue.length + ' pending=' + pending.length + ' done=' + Object.keys(store.done).length + ' kept=' + Object.keys(store.kept).length);
     sync();
     if (!get('gs_onb2') && !get('gs_first21')) openOnboarding();
+    // заставка уходит, когда видно первое фото: пустая карточка выглядела бы морганием
+    var img = topCard.querySelector('.gs-photo'), left = setTimeout(ready, 3000);
+    function ready() { if (left && window.AndroidSwipe && window.AndroidSwipe.ready) window.AndroidSwipe.ready(); clearTimeout(left); left = 0; }
+    if (img) { img.addEventListener('load', ready); img.addEventListener('error', ready); } else ready();
     worker();
     maybeScan();
   }

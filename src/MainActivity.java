@@ -10,11 +10,121 @@ public class MainActivity extends Activity {
     static final String SIGNIN_URL = "https://accounts.google.com/signin/v2/identifier?continue=" +
         "https%3A%2F%2Fphotos.google.com%2F&hl=ru";
     static final int BG = 0xFF0D0F12;
+    static final int ACCENT = 0xFF2F6FEB;
+    static final String PHOTOS_URL = "https://photos.google.com/";
+    static final int COVER_TIMEOUT_MS = 12000;
     private WebView web;
+    // заставка поверх WebView: пока под ней грузится или перенаправляется страница, её не видно
+    private android.widget.FrameLayout cover;
+    private android.view.View spinner, errorBox;
+    private boolean offline, gdsSkipped;
+    private String pageUrl;
+    private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable coverTimeout = this::hideCover; // страховка: пользователь не должен застрять
 
     // инжектим только в сам Google Photos: на accounts.google.com наш оверлей закрывал форму входа
     static boolean isPhotos(String url) {
         return url != null && "photos.google.com".equals(android.net.Uri.parse(url).getHost());
+    }
+
+    static boolean isLogin(String url) {
+        return url != null && "accounts.google.com".equals(android.net.Uri.parse(url).getHost());
+    }
+
+    static boolean isPromo(android.net.Uri u) {
+        return ("google.com".equals(u.getHost()) || "www.google.com".equals(u.getHost()))
+                && String.valueOf(u.getPath()).startsWith("/photos/about");
+    }
+
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    private static android.widget.FrameLayout.LayoutParams centered(int w, int h) {
+        return new android.widget.FrameLayout.LayoutParams(w, h, android.view.Gravity.CENTER);
+    }
+
+    private void buildCover(android.widget.FrameLayout root) {
+        cover = new android.widget.FrameLayout(this);
+        cover.setBackgroundColor(BG);
+        cover.setClickable(true); // касания не должны попадать в скрытую страницу
+
+        android.widget.ImageView icon = new android.widget.ImageView(this);
+        icon.setImageResource(R.mipmap.ic_launcher);
+        cover.addView(icon, centered(dp(96), dp(96)));
+
+        android.widget.ProgressBar bar = new android.widget.ProgressBar(this);
+        bar.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        bar.setTranslationY(dp(88));
+        cover.addView(bar, centered(dp(32), dp(32)));
+        spinner = bar;
+
+        android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        box.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        android.widget.TextView text = new android.widget.TextView(this);
+        text.setText("Нет соединения с интернетом");
+        text.setTextColor(0xFFE6E8EB);
+        text.setTextSize(15);
+        text.setPadding(dp(16), 0, dp(16), dp(16));
+        box.addView(text, new android.widget.LinearLayout.LayoutParams(-2, -2)); // иначе ширина обрезается по кнопке
+        android.widget.Button retry = new android.widget.Button(this);
+        retry.setText("Повторить");
+        retry.setAllCaps(false);
+        retry.setTextColor(0xFFFFFFFF);
+        android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
+        pill.setColor(ACCENT);
+        pill.setCornerRadius(dp(24));
+        retry.setBackground(pill);
+        retry.setPadding(dp(24), 0, dp(24), 0);
+        retry.setMinimumHeight(dp(48));
+        retry.setMinHeight(dp(48));
+        retry.setOnClickListener(v -> {
+            offline = false;
+            showCover();
+            web.loadUrl(PHOTOS_URL); // разлогиненного Google сам уведёт на вход
+        });
+        box.addView(retry, new android.widget.LinearLayout.LayoutParams(-2, -2));
+        box.setTranslationY(dp(112));
+        box.setVisibility(android.view.View.GONE);
+        cover.addView(box, centered(-2, -2));
+        errorBox = box;
+
+        root.addView(cover);
+    }
+
+    void showCover() {
+        cover.animate().cancel();
+        cover.setAlpha(1);
+        cover.setVisibility(android.view.View.VISIBLE);
+        spinner.setVisibility(offline ? android.view.View.GONE : android.view.View.VISIBLE);
+        errorBox.setVisibility(offline ? android.view.View.VISIBLE : android.view.View.GONE);
+        handler.removeCallbacks(coverTimeout);
+        if (!offline) handler.postDelayed(coverTimeout, COVER_TIMEOUT_MS);
+    }
+
+    // форма Google дорисовывает подписи уже после первого кадра
+    void hideCoverSoon() {
+        if (offline) return;
+        handler.removeCallbacks(coverTimeout);
+        handler.postDelayed(coverTimeout, 350);
+    }
+
+    void hideCover() {
+        if (offline) return; // страница ошибки Chromium не должна показаться
+        handler.removeCallbacks(coverTimeout);
+        cover.animate().alpha(0).setDuration(200).withEndAction(() -> cover.setVisibility(android.view.View.GONE));
+    }
+
+    // лендинг разлогиненного и необязательные напоминания после входа не показываем; true — загружен другой адрес
+    boolean skipPage(android.net.Uri u) {
+        String to;
+        if (isPromo(u)) to = SIGNIN_URL;
+        else if ("gds.google.com".equals(u.getHost()) && !gdsSkipped) {
+            gdsSkipped = true; // один раз: если Google вернёт туда снова, показываем, а не зацикливаемся
+            to = PHOTOS_URL;
+        } else return false;
+        showCover();
+        web.loadUrl(to);
+        return true;
     }
 
     @Override
@@ -25,7 +135,11 @@ public class MainActivity extends Activity {
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.setBackgroundColor(BG);
         root.addView(web);
+        buildCover(root);
+        showCover();
         setContentView(root);
+        // без анимации ухода: под сплэшем такая же заставка, затухание выглядело бы морганием
+        if (android.os.Build.VERSION.SDK_INT >= 31) getSplashScreen().setOnExitAnimationListener(android.window.SplashScreenView::remove);
         if (android.os.Build.VERSION.SDK_INT >= 28) {
             android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
@@ -41,6 +155,7 @@ public class MainActivity extends Activity {
             }
             if (android.os.Build.VERSION.SDK_INT >= 30) bottom = in.getInsets(android.view.WindowInsets.Type.ime()).bottom;
             v.setPadding(left, top, right, bottom);
+            cover.setPadding(0, 0, 0, top); // иконка ровно там же, где на системном сплэше
             return in;
         });
         WebSettings s = web.getSettings();
@@ -70,16 +185,26 @@ public class MainActivity extends Activity {
         }
         web.setWebViewClient(new GsClient(this));
         web.addJavascriptInterface(new Bridge(this), "AndroidSwipe");
-        web.loadUrl("https://photos.google.com/");
+        web.loadUrl(PHOTOS_URL);
     }
 
     @Override
     public void onBackPressed() {
         String url = web.getUrl();
-        if (isPhotos(url)) {
+        if (offline) {
+            super.onBackPressed();
+        } else if (isPhotos(url)) {
             // оверлей сам закрывает свои слои; закрывать нечего — сворачиваемся, очередь остаётся на месте
             web.evaluateJavascript("!!(window.__gsBack&&window.__gsBack())", r -> { if (!"true".equals(r)) moveTaskToBack(true); });
-        } else if (web.canGoBack()) { web.goBack(); } else { super.onBackPressed(); }
+        } else if (web.canGoBack() && (!isLogin(url) || isLogin(previousUrl()))) {
+            web.goBack(); // внутри формы входа — на прошлый шаг, но не назад в photos, который вернёт сюда же
+        } else { super.onBackPressed(); }
+    }
+
+    private String previousUrl() {
+        android.webkit.WebBackForwardList list = web.copyBackForwardList();
+        int i = list.getCurrentIndex() - 1;
+        return i < 0 ? null : list.getItemAtIndex(i).getUrl();
     }
 
     @Override
@@ -96,6 +221,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        handler.removeCallbacks(coverTimeout);
         android.view.ViewParent parent = web.getParent();
         if (parent != null) ((android.view.ViewGroup) parent).removeView(web); // destroy() только после отсоединения
         web.destroy();
@@ -106,9 +232,16 @@ public class MainActivity extends Activity {
         final MainActivity act;
         Bridge(MainActivity a) { act = a; }
         @android.webkit.JavascriptInterface
+        public void ready() {
+            act.runOnUiThread(act::hideCover);
+        }
+
+        @android.webkit.JavascriptInterface
         public void logout() {
             // мы на потоке JavaBridge, а WebView можно трогать только из UI-потока
             act.runOnUiThread(() -> {
+                act.gdsSkipped = false;
+                act.showCover();
                 android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
                 cm.removeAllCookies(removed -> {
                     act.web.loadUrl(SIGNIN_URL);
@@ -122,21 +255,42 @@ public class MainActivity extends Activity {
         final MainActivity act;
         GsClient(MainActivity a) { act = a; }
 
-        // мгновенный тёмный фон на onPageStarted — до отрисовки Google; убирает вспышку их тулбара при переходах
-        static final String DARK_BG = "(function(){try{if(!document.getElementById('gs-bg')){var d=document.createElement('div');d.id='gs-bg';d.style.cssText='position:fixed;inset:0;z-index:99990;background:#0d0f12;';var host=document.body||document.documentElement;if(host)host.appendChild(d);}}catch(e){}})();";
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+            if (!request.isForMainFrame()) return false;
+            if (act.skipPage(request.getUrl())) return true;
+            // вход пройден — закрываем форму ещё до загрузки следующей страницы
+            if (isLogin(act.pageUrl) && !isLogin(request.getUrl().toString())) act.showCover();
+            return false;
+        }
 
         @Override
         public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
-            // разлогиненный лендинг google.com/photos/about → сразу на форму входа
+            // запасной путь: не каждый переход проходит через shouldOverrideUrlLoading
+            if (act.skipPage(android.net.Uri.parse(url))) return;
+            boolean leftLogin = isLogin(act.pageUrl) && !isLogin(url);
+            act.pageUrl = url;
+            // между страницами самой формы входа заставку не показываем; видимой — перезапускаем таймер
+            if (isPhotos(url) || leftLogin || act.cover.getVisibility() == android.view.View.VISIBLE) act.showCover();
+            if (isPhotos(url)) injectFull(view); // ранняя инъекция: карточка с превью из localStorage показывается сразу, без ожидания finish
+        }
+
+        @Override
+        public void onPageCommitVisible(WebView view, String url) {
+            // photos открывает оверлей через ready(); SetSID — пустой переход между доменами после входа
             android.net.Uri u = android.net.Uri.parse(url);
-            if (("google.com".equals(u.getHost()) || "www.google.com".equals(u.getHost()))
-                    && String.valueOf(u.getPath()).startsWith("/photos/about")) {
-                view.loadUrl(SIGNIN_URL);
-                return;
-            }
-            if (!isPhotos(url)) return;
-            try { view.evaluateJavascript(DARK_BG, null); } catch (Throwable t) {}
-            injectFull(view); // ранняя инъекция: карточка с превью из localStorage показывается сразу, без ожидания finish
+            if (!isPhotos(url) && !isPromo(u) && !String.valueOf(u.getPath()).contains("/SetSID"))
+                act.hideCoverSoon();
+        }
+
+        @Override
+        public void onReceivedError(WebView view, android.webkit.WebResourceRequest request,
+                android.webkit.WebResourceError error) {
+            // прерванная нашим же переходом загрузка и чужие схемы ссылок — не обрыв сети
+            if (!request.isForMainFrame() || error.getErrorCode() == ERROR_UNSUPPORTED_SCHEME
+                    || String.valueOf(error.getDescription()).contains("ERR_ABORTED")) return;
+            act.offline = true;
+            act.showCover();
         }
 
         @Override

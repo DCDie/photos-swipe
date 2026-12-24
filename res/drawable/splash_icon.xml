@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- треть с каждой стороны: иконка 96dp из 288dp, круглая маска сплэша не режет углы -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@mipmap/ic_launcher" android:inset="33.33%"/>

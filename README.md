@@ -10,8 +10,8 @@
 
 [![Build APK](https://github.com/DCDie/photos-swipe/actions/workflows/build.yml/badge.svg)](https://github.com/DCDie/photos-swipe/actions/workflows/build.yml)
 ![minSdk 24](https://img.shields.io/badge/minSdk-24-3DDC84?logo=android&logoColor=white)
-![APK 66 KB](https://img.shields.io/badge/APK-66%20KB-orange)
-![v2.0](https://img.shields.io/badge/version-2.0-blue)
+![APK 69 KB](https://img.shields.io/badge/APK-69%20KB-orange)
+![v2.1](https://img.shields.io/badge/version-2.1-blue)
 ![No Gradle](https://img.shields.io/badge/build-aapt2%20%2B%20d8-lightgrey)
 ![Hermes](https://img.shields.io/badge/built%20with-Hermes%20agent-8A2BE2)
 
@@ -42,6 +42,7 @@ flowchart LR
 - Целое фото без обрезки на размытом фоне, дата, метки «Видео» и «Серия · N»
 - Полноэкранный просмотр фото (щипок, двойной тап, свайп вниз) и видео; корзина Google Фото открывается в приложении
 - Очередь, список на удаление и история переживают перезапуск
+- Вход без лишних страниц: тёмная заставка, сразу форма Google, затем карточки; без сети — кнопка «Повторить»
 - Меню: новый поиск фото, корзина, журнал, выход из аккаунта
 - Только корзина (30 дней на восстановление)
 
@@ -49,9 +50,10 @@ flowchart LR
 
 ```
 photos-swipe/
-├── src/MainActivity.java      # WebView, вырез камеры, клавиатура, «назад», выход
+├── src/MainActivity.java      # WebView, заставка, вырез камеры, клавиатура, «назад», выход
 ├── res/raw/swipe.js           # весь интерфейс и логика
 ├── res/mipmap-*/              # иконки
+├── res/values*/, drawable/    # тема и системный сплэш
 ├── scripts/build.sh           # сборка APK
 ├── scripts/site.sh            # страница скачивания
 ├── scripts/check_swipe.mjs    # самопроверка чистых функций (node)
