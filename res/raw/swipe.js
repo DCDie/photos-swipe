@@ -358,7 +358,7 @@
       var y = Math.max(0, (+get('gs_scan_y') || 0) - 2 * el.clientHeight);
       if (el.scrollHeight - el.clientHeight < y) await sleep(1500);
       el.scrollTop = y;
-      var still = 0;
+      var still = 0, wait = 0;
       while (!stopped) {
         await sleep(350);
         if (document.hidden || viewer) continue;
@@ -369,6 +369,9 @@
         sync(); update();
         set('gs_scan_y', Math.round(el.scrollTop));
         if (found >= 300) break;
+        // Google дорисовывает миниатюры с опозданием: уйдём рано — карточка останется без картинки
+        if (wait < 5 && queue.some(function (q) { return !q.thumb && document.querySelector('a[href*="/photo/' + q.id + '"]'); })) { wait++; continue; }
+        wait = 0;
         var before = el.scrollTop;
         el.scrollTop += el.clientHeight * 0.9;
         if (el.scrollTop > before) still = 0;
@@ -380,10 +383,47 @@
       scanning = false; rewind = false;
       saveQueue(); sync(); update();
       pushLog('SCAN', 'end new=' + found + ' queue=' + queue.length + ' y=' + get('gs_scan_y'));
+      heal();
     }
   }
   function maybeScan() { if (queue.length < 30 && get('gs_scan_y') !== 'end') scan(); }
   function rescan() { set('gs_scan_y', 0); if (scanning) rewind = true; else scan(); }
+
+  // ===== добор миниатюр =====
+  var healing = false, healed = {};
+  async function heal() {
+    if (healing) return;
+    healing = true;
+    try {
+      var item;
+      while (!stopped && (item = queue.find(function (q) { return !q.thumb && !healed[q.id]; }))) {
+        while (!navigator.onLine || document.hidden) await sleep(1000);
+        var id = item.id, got = null;
+        healed[id] = 1;
+        try {
+          got = await withFrame(id, function (f) {
+            return watch(f, 12000, function (s) {
+              if (!at(s.path, 'photo', id)) return;
+              // только внутри блока с этим id: соседние фото подгружены тут же, чужая картинка = удалят не то
+              var img = Array.from(s.d.querySelectorAll('[data-media-key="' + id + '"] img[aria-label],[data-item-id="' + id + '"] img[aria-label]'))
+                .find(function (i) { return i.src.indexOf('/pw/') !== -1; });
+              return img && { thumb: img.src, label: img.getAttribute('aria-label') };
+            });
+          });
+        } catch (e) {
+          if (e === AUTH) break;
+          pushLog('ERR', 'heal: ' + (e && e.message || e));
+        }
+        if (got && queue.indexOf(item) !== -1 && !item.thumb) {
+          item.thumb = got.thumb;
+          if (!item.label) item.label = got.label;
+          item.video = parseLabel(item.label).video;
+          saveQueue(); sync();
+        }
+        pushLog('THUMB', id.slice(0, 10) + (got ? ' ok' : ' нет'));
+      }
+    } finally { healing = false; }
+  }
 
   // ===== интерфейс =====
   function icon(d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>'; }
@@ -548,11 +588,10 @@
     big.src = bigUrl(item.thumb);
   }
   function pick(except) {
-    var n = queue.length;
-    if (!n) return null;
-    var i = Math.random() * n | 0;
-    if (queue[i] === except) i = (i + 1) % n;
-    return queue[i] === except ? null : queue[i];
+    var list = queue.filter(function (q) { return q !== except; });
+    var ready = list.filter(function (q) { return q.thumb; });
+    if (ready.length) list = ready;
+    return list[Math.random() * list.length | 0] || null;
   }
   function sync() {
     if (busy) return;
@@ -973,6 +1012,7 @@
     function ready() { if (left && window.AndroidSwipe && window.AndroidSwipe.ready) window.AndroidSwipe.ready(); clearTimeout(left); left = 0; }
     if (img) { img.addEventListener('load', ready); img.addEventListener('error', ready); } else ready();
     worker();
+    heal();
     maybeScan();
   }
   start();

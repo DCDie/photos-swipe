@@ -11,7 +11,7 @@
 [![Build APK](https://github.com/DCDie/photos-swipe/actions/workflows/build.yml/badge.svg)](https://github.com/DCDie/photos-swipe/actions/workflows/build.yml)
 ![minSdk 24](https://img.shields.io/badge/minSdk-24-3DDC84?logo=android&logoColor=white)
 ![APK 69 KB](https://img.shields.io/badge/APK-69%20KB-orange)
-![v2.2](https://img.shields.io/badge/version-2.2-blue)
+![v2.3](https://img.shields.io/badge/version-2.3-blue)
 ![No Gradle](https://img.shields.io/badge/build-aapt2%20%2B%20d8-lightgrey)
 ![Hermes](https://img.shields.io/badge/built%20with-Hermes%20agent-8A2BE2)
 
