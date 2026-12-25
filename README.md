@@ -155,4 +155,6 @@ DEBUG=1 bash scripts/build.sh  # отлаживаемая сборка (chrome:/
 
 ---
 
+Код открыт по лицензии [MIT](LICENSE).
+
 <sub>Неофициальное приложение: не связано с Google и не одобрено им. Google Фото — товарный знак Google.</sub>
