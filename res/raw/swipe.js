@@ -90,11 +90,35 @@
   function savePending() { put('gs_pending', pending); }
   function saveQueue() { put('gphoto_q_v1', queue); }
   savePending();
+  // «В корзину» из оставленных прервали между двумя записями: очередь на удаление главнее
+  if (pending.filter(function (p) { return store.kept[p.id]; }).map(function (p) { delete store.kept[p.id]; }).length) saveStore();
   // старый список удаляем только после того, как новый точно записан
   if (get('gs_pending') === JSON.stringify(pending)) { try { localStorage.removeItem('gs_pending_chain'); localStorage.removeItem('gs_cur'); } catch (e) {} }
   saveQueue();
 
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  // ===== картинки и даты оставленных =====
+  // IndexedDB, а не localStorage: квота не должна угрожать прогрессу. Сбой не смертелен, свайпы его не ждут
+  var idb = null;
+  function keptTx(mode, fn) {
+    idb = idb || new Promise(function (ok, no) {
+      var r = indexedDB.open('gs-swipe', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('kept', { keyPath: 'id' }); };
+      r.onsuccess = function () { ok(r.result); };
+      r.onerror = function () { no(r.error); };
+    });
+    return idb.then(function (db) {
+      return new Promise(function (ok, no) {
+        var tx = db.transaction('kept', mode), out = fn(tx.objectStore('kept'));
+        tx.oncomplete = function () { ok(out); };
+        tx.onabort = function () { no(tx.error); };
+      });
+    }).catch(function (e) { pushLog('ERR', 'idb: ' + (e && e.name || e)); });
+  }
+  function saveKept(item, t) {
+    keptTx('readwrite', function (s) { s.put({ id: item.id, thumb: item.thumb || '', label: item.label || '', video: !!item.video, t: t }); });
+  }
 
   // ===== воркер удаления =====
   var working = false, stopped = false;
@@ -296,7 +320,10 @@
         restoring.shift();
         if (ok) {
           restored[id] = 1;
-          delete store.done[id]; store.kept[id] = 1; saveStore();
+          // delete перед записью: порядок ключей — это порядок одобрения
+          delete store.done[id]; delete store.kept[id]; store.kept[id] = 1; saveStore();
+          var tile = listBox && !listBox.gsKept && listBox.querySelector('[data-id="' + id + '"]');
+          if (tile && tile.gsItem.thumb) saveKept(tile.gsItem, Date.now());
           // после трёх неудач удаления фото могло вернуться в очередь, хотя уже лежало в корзине
           var i = queue.findIndex(function (q) { return q.id === id; });
           if (i !== -1) { queue.splice(i, 1); saveQueue(); sync(); }
@@ -390,6 +417,18 @@
   function rescan() { set('gs_scan_y', 0); if (scanning) rewind = true; else scan(); }
 
   // ===== добор миниатюр =====
+  // свежие миниатюра и подпись по id; null — не нашлись
+  function fetchInfo(id) {
+    return withFrame(id, function (f) {
+      return watch(f, 12000, function (s) {
+        if (!at(s.path, 'photo', id)) return;
+        // только внутри блока с этим id: соседние фото подгружены тут же, чужая картинка = удалят не то
+        var img = Array.from(s.d.querySelectorAll('[data-media-key="' + id + '"] img[aria-label],[data-item-id="' + id + '"] img[aria-label]'))
+          .find(function (i) { return i.src.indexOf('/pw/') !== -1; });
+        return img && { thumb: img.src, label: img.getAttribute('aria-label') };
+      });
+    });
+  }
   var healing = false, healed = {};
   async function heal() {
     if (healing) return;
@@ -401,15 +440,7 @@
         var id = item.id, got = null;
         healed[id] = 1;
         try {
-          got = await withFrame(id, function (f) {
-            return watch(f, 12000, function (s) {
-              if (!at(s.path, 'photo', id)) return;
-              // только внутри блока с этим id: соседние фото подгружены тут же, чужая картинка = удалят не то
-              var img = Array.from(s.d.querySelectorAll('[data-media-key="' + id + '"] img[aria-label],[data-item-id="' + id + '"] img[aria-label]'))
-                .find(function (i) { return i.src.indexOf('/pw/') !== -1; });
-              return img && { thumb: img.src, label: img.getAttribute('aria-label') };
-            });
-          });
+          got = await fetchInfo(id);
         } catch (e) {
           if (e === AUTH) break;
           pushLog('ERR', 'heal: ' + (e && e.message || e));
@@ -486,6 +517,8 @@
     '#gs-app .gs-open{position:absolute;inset:0;width:100%;height:100%}',
     '.gs-open img:not([src]){visibility:hidden}',
     '.gs-open img{width:100%;height:100%;object-fit:cover}',
+    '.gs-open span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}',
+    '.gs-open img[src]~span{display:none}',
     '#gs-app .gs-mark{position:absolute;left:6px;top:6px;width:16px;height:16px;fill:#fff;color:#fff;filter:drop-shadow(0 0 3px #000)}',
     '#gs-app .gs-undo{position:absolute;right:4px;bottom:4px;width:44px;height:44px;border-radius:50%;background:rgba(13,15,18,.7);color:#fff;display:flex;align-items:center;justify-content:center}',
     '.gs-tile .gs-spin{display:none;position:absolute;left:calc(50% - 16px);top:calc(50% - 16px)}',
@@ -531,7 +564,7 @@
     '<div class="gs-actions">' + roundBtn('left', 'gs-red', I_TRASH, 'Удалить') + roundBtn('right', 'gs-green', I_CHECK, 'Оставить') + '</div></div>' +
     '<div class="gs-toast" id="gs-toast" role="status" hidden></div>';
 
-  var app, main, stage, topCard, underCard, viewer = null, sheet = null, logBox = null, trashBox = null, onb = null, toastTimer = 0, busy = false, drag = null;
+  var app, main, stage, topCard, underCard, viewer = null, sheet = null, logBox = null, listBox = null, onb = null, toastTimer = 0, busy = false, drag = null;
   function q(sel) { return app.querySelector(sel); }
   function node(cls, html) {
     var d = document.createElement('div');
@@ -642,7 +675,7 @@
     var i = queue.indexOf(item);
     if (i !== -1) queue.splice(i, 1);
     if (dir === 'left') { pending.push(Object.assign({}, item, { tries: 0 })); savePending(); }
-    else { store.kept[item.id] = 1; saveStore(); }
+    else { store.kept[item.id] = 1; saveStore(); saveKept(item, Date.now()); }
     saveQueue();
     pushLog('SWIPE', dir + ' ' + item.id.slice(0, 10) + ' queue=' + queue.length);
     setTimeout(function () {
@@ -693,8 +726,8 @@
 
   // ===== слои: просмотрщик, меню, журнал, онбординг =====
   // у просмотрщика фокус на самом слое: программный фокус кнопки рисовал кольцо поверх фото; Tab доходит до кнопки с кольцом
-  function show(el) { app.appendChild(el); main.inert = true; if (trashBox && el !== trashBox) trashBox.inert = true; var f = el.hasAttribute('tabindex') ? el : el.querySelector('button'); if (f) f.focus(); }
-  function unshow(el) { el.remove(); main.inert = !!(viewer || sheet || logBox || trashBox || onb); if (trashBox) trashBox.inert = !!viewer; }
+  function show(el) { app.appendChild(el); main.inert = true; if (listBox && el !== listBox) listBox.inert = true; var f = el.hasAttribute('tabindex') ? el : el.querySelector('button'); if (f) f.focus(); }
+  function unshow(el) { el.remove(); main.inert = !!(viewer || sheet || logBox || listBox || onb); if (listBox) listBox.inert = !!viewer; }
 
   function closeViewer() {
     var el = viewer;
@@ -702,18 +735,21 @@
     if (el.gsClose) el.gsClose();
     unshow(el);
   }
-  function openItem(item, trashed) {
+  // from: 'trash' | 'kept' | нет (карточка); fresh — данные уже переполучены, второй раз не пробуем
+  function openItem(item, from, fresh) {
     if (viewer) return;
     var video = item.video || parseLabel(item.label).video;
     var el = node('gs-layer gs-view', (video ? '<video playsinline controlslist="nofullscreen nodownload noremoteplayback" disablepictureinpicture></video>' : '<div class="gs-zoom"><img alt=""></div>') +
       '<div class="gs-spin"></div><div class="gs-nopic" hidden></div><button class="gs-ibtn gs-x" data-act="close" aria-label="Закрыть">' + I_X + '</button>' +
-      (trashed ? '<button class="gs-btn gs-unrestore" data-act="restore">Вернуть из корзины</button>' : ''));
-    el.gsId = item.id;
+      (from === 'trash' ? '<button class="gs-btn gs-unrestore" data-act="restore">Вернуть из корзины</button>' : '') +
+      (from === 'kept' ? '<button class="gs-btn gs-unrestore gs-red" data-act="totrash">В корзину</button>' : ''));
+    el.gsItem = item;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', video ? 'Видео' : 'Фото');
     el.tabIndex = -1;
     viewer = el;
     show(el);
     function done(error) {
+      if (error && from === 'kept' && !fresh && navigator.onLine) { fresh = true; return refreshKept(el, item, done); }
       el.querySelector('.gs-spin').hidden = true;
       var msg = el.querySelector('.gs-nopic');
       msg.textContent = error || ''; msg.hidden = !error;
@@ -813,22 +849,85 @@
     el.gsClose = function () { img.onload = img.onerror = hd.onload = null; };
   }
 
-  // ===== корзина: свой экран поверх скрытого iframe со списком Google =====
-  function openTrash() {
-    if (trashBox) return;
-    var box = node('gs-layer gs-trash', '<div class="gs-loghead"><h2>Корзина<div class="gs-muted"></div></h2>' +
+  // ===== списки: корзина и оставленные =====
+  function openList(title, kept) {
+    var box = node('gs-layer gs-trash', '<div class="gs-loghead"><h2>' + title + '<div class="gs-muted"></div></h2>' +
       '<button class="gs-ibtn" data-act="close" aria-label="Закрыть">' + I_X + '</button></div>' +
       '<div class="gs-tscroll"><div class="gs-grid"></div><div class="gs-tstate" aria-live="polite"><div class="gs-spin"></div><p></p>' +
       '<button class="gs-btn gs-primary" data-act="retry">Повторить</button></div></div>');
-    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Корзина');
-    trashBox = box;
-    trashHint();
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', title);
+    box.gsKept = kept;
+    listBox = box;
     show(box);
+    return box;
+  }
+  function closeList() { var el = listBox; listBox = null; unshow(el); }
+  // корзина — свой экран поверх скрытого iframe со списком Google
+  function openTrash() {
+    if (listBox) return;
+    var box = openList('Корзина');
+    trashHint();
     loadTrash(box);
   }
-  function closeTrash() { var el = trashBox; trashBox = null; unshow(el); }
+  // оставленные — локальный список, рисуется порциями по мере прокрутки
+  function openKept() {
+    if (listBox) return;
+    var box = openList('Оставленные', true), ids = Object.keys(store.kept).reverse(), shown = 0;
+    var view = box.querySelector('.gs-tscroll'), grid = box.querySelector('.gs-grid');
+    box.gsMore = function () {
+      if (shown >= ids.length || view.scrollHeight - view.scrollTop - view.clientHeight > 2 * view.clientHeight) return;
+      var part = ids.slice(shown, shown += 90), tiles = part.map(function (id) {
+        var t = makeTile(grid, id, '<span class="gs-muted">Нет превью</span>', '');
+        fillTile(t, {});
+        return t;
+      });
+      keptTx('readonly', function (s) { return part.map(function (id) { return s.get(id); }); }).then(function (got) {
+        (got || []).forEach(function (r, i) { if (r.result) fillTile(tiles[i], r.result); });
+      });
+    };
+    view.addEventListener('scroll', box.gsMore);
+    box.querySelector('.gs-tstate .gs-spin').hidden = true;
+    box.querySelector('.gs-tstate button').hidden = true;
+    keptHead();
+    box.gsMore();
+  }
+  function keptHead() {
+    var n = Object.keys(store.kept).length;
+    listBox.querySelector('h2 .gs-muted').textContent = n + ' · новые сверху';
+    listBox.querySelector('.gs-tstate p').textContent = n ? '' : 'Пока ничего не оставлено';
+  }
+  async function refreshKept(el, item, done) {
+    var got = null;
+    try { got = await fetchInfo(item.id); }
+    catch (e) { pushLog('ERR', 'kept: ' + (e && e.message || e)); }
+    if (got && store.kept[item.id]) {
+      var t = listBox && listBox.gsKept && listBox.querySelector('[data-id="' + item.id + '"]');
+      var info = { thumb: got.thumb, label: got.label || item.label, video: parseLabel(got.label || item.label).video };
+      if (t) fillTile(t, info);
+      Object.assign(item, info);
+      saveKept(item, item.t || 0);
+    }
+    if (viewer !== el) return; // закрыли, пока ждали
+    if (!got) return done('Превью недоступно');
+    closeViewer(); // заново: фото могло оказаться видео
+    openItem(item, 'kept', true);
+  }
+  function trashKept(item) {
+    var id = item.id;
+    closeViewer();
+    if (!store.kept[id]) return;
+    // сначала в очередь на удаление, потом из оставленных: обрыв между записями ничего не теряет
+    if (!store.done[id] && !pending.some(function (p) { return p.id === id; })) {
+      pending.push({ id: id, thumb: item.thumb, label: item.label, video: item.video, tries: 0 }); savePending();
+    }
+    delete store.kept[id]; delete restored[id]; saveStore();
+    listBox.querySelector('[data-id="' + id + '"]').remove();
+    keptHead(); listBox.gsMore();
+    toast('Отправлено в корзину');
+    update(); worker();
+  }
   function trashHint() {
-    if (trashBox) trashBox.querySelector('h2 .gs-muted').textContent = 'Нажмите на фото, чтобы посмотреть, или на стрелку, чтобы вернуть' +
+    if (listBox && !listBox.gsKept) listBox.querySelector('h2 .gs-muted').textContent = 'Нажмите на фото, чтобы посмотреть, или на стрелку, чтобы вернуть' +
       (pending.length ? ' · ещё удаляется: ' + pending.length : '');
   }
   function trashState(box, state) {
@@ -839,12 +938,30 @@
     st.querySelector('button').hidden = state !== 'fail';
   }
   function markTile(id) {
-    var t = trashBox && trashBox.querySelector('[data-id="' + id + '"]');
+    var t = listBox && !listBox.gsKept && listBox.querySelector('[data-id="' + id + '"]');
     if (!t) return;
-    if (restored[id]) { t.remove(); trashState(trashBox); return; }
+    if (restored[id]) { t.remove(); trashState(listBox); return; }
     var on = restoring.indexOf(id) !== -1;
     t.classList.toggle('gs-busy', on);
     t.querySelectorAll('button').forEach(function (b) { b.disabled = on; });
+  }
+  function makeTile(grid, id, inOpen, extra) {
+    var t = node('gs-tile', '<button class="gs-open" data-act="view"><img alt="" loading="lazy">' + inOpen + '</button>' + extra);
+    t.dataset.id = id;
+    t.gsItem = { id: id, thumb: '', video: false, label: '' };
+    grid.appendChild(t);
+    return t;
+  }
+  function fillTile(t, info) {
+    var item = Object.assign(t.gsItem, info), open = t.querySelector('.gs-open'), img = open.querySelector('img'), thumb = item.thumb;
+    open.setAttribute('aria-label', item.label || (item.video ? 'Видео' : 'Фото'));
+    if (item.video && !open.querySelector('.gs-mark')) open.insertAdjacentHTML('beforeend', pol.createHTML(I_PLAY.replace('<svg ', '<svg class="gs-mark" ')));
+    if (!thumb) return;
+    img.onerror = function () {
+      img.onerror = function () { img.removeAttribute('src'); };
+      img.src = thumb;
+    };
+    img.src = thumb.split('=')[0] + '=s400-k-rw-no?authuser=0';
   }
   function addTiles(box, d) {
     var grid = box.querySelector('.gs-grid'), blank = false;
@@ -854,20 +971,11 @@
       var id = m[1], t = grid.querySelector('[data-id="' + id + '"]');
       if (t && t.gsItem.thumb) return;
       var label = a.getAttribute('aria-label') || '', video = parseLabel(label).video, thumb = thumbOf(a);
-      if (!t) {
-        t = node('gs-tile', '<button class="gs-open" data-act="view"><img alt="" loading="lazy">' + (video ? I_PLAY.replace('<svg ', '<svg class="gs-mark" ') : '') + '</button>' +
-          '<button class="gs-undo" data-act="undo" aria-label="Вернуть">' + I_UNDO + '</button><div class="gs-spin"></div>');
-        t.dataset.id = id;
-        t.gsItem = { id: id, thumb: '', video: video, label: label };
-        t.querySelector('.gs-open').setAttribute('aria-label', label || (video ? 'Видео' : 'Фото'));
-        grid.appendChild(t);
-        markTile(id);
-      }
-      if (!thumb) { blank = true; return; }
-      t.gsItem.thumb = thumb;
-      var img = t.querySelector('img');
-      img.onerror = function () { img.onerror = null; img.src = thumb; };
-      img.src = thumb.split('=')[0] + '=s400-k-rw-no?authuser=0';
+      var fresh = !t;
+      if (fresh) t = makeTile(grid, id, '', '<button class="gs-undo" data-act="undo" aria-label="Вернуть">' + I_UNDO + '</button><div class="gs-spin"></div>');
+      fillTile(t, { thumb: thumb, label: label, video: video });
+      if (fresh) markTile(id);
+      if (!thumb) blank = true;
     });
     return blank;
   }
@@ -878,13 +986,13 @@
     f.style.height = '1600px'; // выше фрейм — больше плиток за шаг
     try {
       var found = await watch(f, 15000, function (s) {
-        return trashBox !== box || !!s.d.querySelector('a[href*="/trash/"]');
+        return listBox !== box || !!s.d.querySelector('a[href*="/trash/"]');
       });
       var s = look(f);
       // shortcut: пустую корзину узнаём по странице без плиток за 15 с; появится надёжный признак — проверять его
       if (!found && s && s.path.indexOf('/trash') !== -1 && /корзин/i.test(s.d.body.innerText)) state = 'done';
       var scroller = null, still = 0, wait = 0;
-      while (found && trashBox === box) {
+      while (found && listBox === box) {
         if (!(s = look(f))) break;
         if (!document.hidden) {
           // Google подгружает миниатюры с задержкой: уйдём раньше — плитка останется пустой
@@ -905,13 +1013,13 @@
     } catch (e) {
       pushLog('ERR', 'trash: ' + (e && e.message || e));
     } finally { f.remove(); }
-    if (trashBox === box) trashState(box, state);
+    if (listBox === box) trashState(box, state);
   }
 
   function openSheet() {
     var item = function (a, text, cls) { return '<button class="gs-item ' + (cls || '') + '" data-act="' + a + '">' + text + '</button>'; };
     sheet = node('gs-layer gs-sheetwrap', '<div class="gs-sheet" role="dialog" aria-modal="true" aria-label="Меню">' +
-      item('rescan', 'Найти новые фото') + item('trash', 'Корзина') + item('log', 'Журнал') + item('askout', 'Выйти из аккаунта', 'gs-red') +
+      item('rescan', 'Найти новые фото') + item('kept', 'Оставленные') + item('trash', 'Корзина') + item('log', 'Журнал') + item('askout', 'Выйти из аккаунта', 'gs-red') +
       '<div class="gs-muted">Удалено: ' + Object.keys(store.done).length + ' · Оставлено: ' + Object.keys(store.kept).length + '</div></div>');
     sheet.addEventListener('click', function (e) { if (e.target === sheet) closeSheet(); });
     show(sheet);
@@ -960,7 +1068,7 @@
     else if (logBox) closeLog();
     else if (sheet) closeSheet();
     else if (viewer) closeViewer();
-    else if (trashBox) closeTrash();
+    else if (listBox) closeList();
     else return false;
     return true;
   };
@@ -973,10 +1081,12 @@
     closesheet: closeSheet,
     rescan: function () { closeSheet(); rescan(); },
     trash: function () { closeSheet(); openTrash(); },
-    retry: function () { loadTrash(trashBox); },
-    view: function (b) { openItem(b.parentNode.gsItem, true); },
+    kept: function () { closeSheet(); openKept(); },
+    retry: function () { loadTrash(listBox); },
+    view: function (b) { openItem(b.parentNode.gsItem, listBox.gsKept ? 'kept' : 'trash'); },
+    totrash: function () { trashKept(viewer.gsItem); },
     undo: function (b) { enqueueRestore(b.parentNode.gsItem.id); },
-    restore: function () { var id = viewer.gsId; closeViewer(); enqueueRestore(id); },
+    restore: function () { var id = viewer.gsItem.id; closeViewer(); enqueueRestore(id); },
     log: function () { closeSheet(); openLog(); },
     askout: askLogout,
     logout: function () { stopped = true; closeSheet(); flushLog(); window.AndroidSwipe.logout(); },
