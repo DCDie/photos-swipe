@@ -79,3 +79,33 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  release:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: photos-swipe-apk
+
+      - name: Publish release for a new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml)"
+          [ -n "$VERSION" ] || { echo "::error::versionName not found"; exit 1; }
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Release v$VERSION already exists, skipping"
+            exit 0
+          fi
+          mv App.apk photos-swipe.apk
+          gh release create "v$VERSION" photos-swipe.apk --target "$GITHUB_SHA" --generate-notes \
+            --notes "Установка: скачайте photos-swipe.apk на телефон (Android 7.0+), откройте файл и разрешите установку из этого источника."

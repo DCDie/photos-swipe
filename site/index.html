@@ -3,91 +3,292 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0d0f12">
-<title>Photos Swipe — свайп-чистка Google Фото для Android</title>
-<meta name="description" content="Android-приложение для разбора Google Фото свайпами: влево — в корзину, вправо — оставить. Неофициальное, с открытым кодом.">
+<meta name="theme-color" content="#2f6feb">
+<title>Photos Swipe — разберите Google Фото свайпами</title>
+<meta name="description" content="Бесплатное Android-приложение без рекламы: свайп влево — фото в корзину Google Фото, вправо — остаётся. Неофициальное.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Photos Swipe — свайп-чистка Google Фото">
-<meta property="og:description" content="Свайп влево — в корзину Google Фото, вправо — оставить. APK для Android 7.0+.">
+<meta property="og:title" content="Photos Swipe — разберите Google Фото свайпами">
+<meta property="og:description" content="Влево — в корзину, вправо — оставить. Бесплатный APK для Android 7.0+.">
 <meta property="og:url" content="https://dcdie.github.io/photos-swipe/">
-<meta property="og:image" content="https://dcdie.github.io/photos-swipe/icon.png">
+<meta property="og:image" content="https://dcdie.github.io/photos-swipe/img/banner.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png">
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0d0f12;color:#e6e8eb;font:16px/1.55 system-ui,Roboto,sans-serif}
-main{max-width:34rem;margin:0 auto;padding:40px 20px 48px}
-header{text-align:center}
-header img{border-radius:22px}
-h1{font-size:30px;margin:12px 0 8px}
-h2{font-size:20px;margin:0 0 12px}
-p{margin:0 0 12px}
-a{color:#7aa7ff}
-:focus-visible{outline:3px solid #e6e8eb;outline-offset:3px}
-.swipes{display:flex;gap:12px;justify-content:center;margin:20px 0;padding:0;list-style:none}
-.swipes li{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;margin:0;background:#16181c;border:1px solid #23272e;border-radius:24px}
-.swipes svg{width:28px;height:28px}
-.del{color:#ff5c5c}
-.keep{color:#34d399}
-.btn{display:flex;align-items:center;justify-content:center;min-height:60px;border-radius:30px;background:#2f6feb;color:#fff;font-size:20px;font-weight:700;text-decoration:none}
-.meta,footer{color:#9aa3af;font-size:14px;text-align:center}
-.meta{margin:12px 0 4px}
-.sha{color:#9aa3af;font-size:12px;text-align:center;overflow-wrap:anywhere}
-.sha code{user-select:all}
-section{margin-top:24px;padding:20px;background:#16181c;border:1px solid #23272e;border-radius:24px}
-section ul,section ol{margin:0;padding-left:20px}
-section li+li{margin-top:6px}
-footer{margin-top:28px}
+html{scroll-behavior:smooth}
+body{margin:0;background:#fff;color:#0d0f12;font:17px/1.55 system-ui,Roboto,sans-serif}
+img{max-width:100%}
+a{color:#1f5fd0}
+:focus-visible{outline:3px solid #0d0f12;outline-offset:3px}
+.hero :focus-visible,.dark :focus-visible,.end :focus-visible{outline-color:#fff}
+.wrap{max-width:1140px;margin:0 auto;padding:0 20px}
+h1{font-size:clamp(34px,5.4vw,60px);line-height:1.05;letter-spacing:-.02em;margin:24px 0 16px}
+h2{font-size:clamp(28px,4vw,40px);line-height:1.15;letter-spacing:-.01em;margin:0 0 24px}
+.band{padding:72px 0}
+.tint{background:#f2f5fb}
+
+.hero{background:linear-gradient(115deg,#2f6feb 0,#1f5fd0 55%,#34d399 100%);color:#fff;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1fr 340px;gap:48px;align-items:center;min-height:100vh;padding-top:32px;padding-bottom:32px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:20px}
+.brand img{border-radius:14px;box-shadow:0 0 0 2px rgba(255,255,255,.5)}
+.lead{font-size:20px;max-width:30rem;margin:0 0 28px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:64px;padding:0 40px;border-radius:32px;background:#fff;color:#0d0f12;font-size:21px;font-weight:700;text-decoration:none;box-shadow:0 10px 30px rgba(13,15,18,.25)}
+.btn:hover{transform:translateY(-2px)}
+.meta{font-size:15px;margin:16px 0 0}
+
+.demo{text-align:center}
+.try{margin:0 0 12px;font-weight:600}
+.phone{width:min(300px,100%);margin:0 auto;padding:9px;border-radius:44px;background:#000;box-shadow:0 30px 60px rgba(13,15,18,.45)}
+.screen{display:flex;flex-direction:column;height:580px;border-radius:36px;overflow:hidden;background:#0d0f12;color:#e6e8eb;user-select:none;-webkit-user-select:none}
+.count{margin:0;padding:18px 20px 12px;text-align:left;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.stage{flex:1;position:relative;margin:0 14px}
+.card{position:absolute;inset:0;border-radius:24px;overflow:hidden;background:#16181c;border:1px solid #23272e;touch-action:pan-y;cursor:grab}
+.card.under{transform:scale(.95);filter:brightness(.65)}
+.card img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.card .blur{object-fit:cover;filter:blur(24px) brightness(.45);transform:scale(1.15)}
+.card .photo{object-fit:contain}
+.cap{position:absolute;left:0;right:0;bottom:0;padding:40px 16px 14px;text-align:left;font-size:14px;background:linear-gradient(transparent,rgba(13,15,18,.9))}
+.tintc{position:absolute;inset:0;opacity:0;pointer-events:none}
+.stamp{position:absolute;top:24px;padding:4px 12px;border:3px solid;border-radius:10px;background:rgba(13,15,18,.8);font-size:21px;font-weight:700;opacity:0;pointer-events:none}
+.sdel{right:14px;color:#ff5c5c;transform:rotate(10deg)}
+.skeep{left:14px;color:#34d399;transform:rotate(-10deg)}
+.back .card{transition:transform .22s,opacity .22s,filter .22s}
+.actions{display:flex;justify-content:center;gap:56px;padding:12px 0 14px}
+.actions button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:0;border:0;background:none;color:#9aa3af;font:12px system-ui,sans-serif;cursor:pointer}
+.actions i{display:flex;align-items:center;justify-content:center;width:60px;height:60px;border-radius:50%;background:#16181c;border:1px solid #23272e}
+.actions svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.shots{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin:0;padding:0;list-style:none;text-align:center}
+.shots p{margin:14px 0 0;font-weight:600}
+.frame{display:block;width:100%;height:auto;aspect-ratio:412/892;border:7px solid #0d0f12;border-radius:32px;background:#0d0f12}
+
+.dark{background:#0d0f12;color:#e6e8eb}
+.split{display:grid;grid-template-columns:1fr 280px;gap:56px;align-items:center}
+.days{margin:0;color:#34d399;font-size:clamp(72px,14vw,150px);font-weight:800;line-height:1}
+.dark .frame{border-color:#2a2f37}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:24px 56px;margin:0}
+.facts dt{font-weight:700;font-size:20px}
+.facts dd{margin:4px 0 0;color:#434a55}
+.steps{counter-reset:s;list-style:none;margin:0;padding:0;max-width:44rem}
+.steps li{counter-increment:s;position:relative;padding:4px 0 24px 60px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:40px;height:40px;border-radius:50%;background:#1f5fd0;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+details{max-width:48rem;border-bottom:1px solid #dde1e8}
+summary{padding:18px 0;font-weight:700;cursor:pointer}
+details p{margin:0 0 18px;color:#434a55}
+.end{background:linear-gradient(115deg,#1f5fd0 0,#2f6feb 60%,#34d399 130%);color:#fff;text-align:center}
+footer{padding:40px 0;background:#0d0f12;color:#9aa3af;font-size:14px;overflow-wrap:anywhere}
+footer a{color:#e6e8eb}
+footer code{user-select:all}
+.sticky{display:none}
+
+@media (max-width:820px){
+.hero .wrap{grid-template-columns:minmax(0,1fr);gap:24px;min-height:0;text-align:center}
+.hero{background:linear-gradient(175deg,#2f6feb 0,#1f5fd0 55%,#34d399 100%)}
+.brand{justify-content:center}
+h1{margin:16px 0 12px}
+.lead{margin:0 auto 20px;font-size:18px}
+.band{padding:52px 0}
+.shots{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:12px}
+.shots li{flex:0 0 68%;max-width:280px;scroll-snap-align:center}
+.split,.facts{grid-template-columns:minmax(0,1fr)}
+.split .frame{max-width:240px;margin:0 auto}
+.sticky{display:flex;position:fixed;z-index:9;left:16px;right:16px;bottom:12px;min-height:56px;background:#1f5fd0;color:#fff;border:2px solid #fff}
+.sticky[hidden]{display:none}
+footer{padding-bottom:96px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.back .card{transition:none}.btn:hover{transform:none}}
 </style>
 </head>
 <body>
-<main>
-<header>
-<img src="icon.png" width="96" height="96" alt="">
-<h1>Photos Swipe</h1>
-<p>Разбирайте Google Фото свайпами: влево — снимок уходит в корзину Google Фото (30 дней можно восстановить), вправо — остаётся.</p>
+<header class="hero">
+<div class="wrap">
+<div>
+<div class="brand"><img src="icon.png" width="56" height="56" alt="">Photos Swipe</div>
+<h1>Разберите Google&nbsp;Фото свайпами</h1>
+<p class="lead">Смахните влево&nbsp;— снимок уйдёт в корзину, вправо&nbsp;— останется.</p>
+<a class="btn" id="hero-btn" href="photos-swipe.apk" download>Скачать APK</a>
+<p class="meta">Версия __VERSION__ · __SIZE__ · Android 7.0+ · бесплатно</p>
+</div>
+<div class="demo" id="demo">
+<p class="try">Попробуйте: смахните карточку</p>
+<div class="phone">
+<div class="screen">
+<p class="count" id="count" aria-live="polite">Удалено: 0 · Оставлено: 0</p>
+<div class="stage" id="stage"></div>
+<div class="actions">
+<button type="button" data-dir="-1" aria-label="Удалить"><i style="color:#ff5c5c"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg></i>Удалить</button>
+<button type="button" data-dir="1" aria-label="Оставить"><i style="color:#34d399"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>Оставить</button>
+</div>
+</div>
+</div>
+</div>
+</div>
 </header>
 
-<ul class="swipes">
-<li class="del"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg><span>← В корзину</span></li>
-<li class="keep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Оставить →</span></li>
+<main>
+<section class="band tint">
+<div class="wrap">
+<h2>Как это выглядит</h2>
+<ul class="shots" tabindex="0" aria-label="Снимки экрана">
+<li><img class="frame" src="img/shot-delete.webp" width="412" height="892" loading="lazy" alt="Свайп влево: на карточке штамп «Удалить»"><p>Влево — в корзину</p></li>
+<li><img class="frame" src="img/shot-keep.webp" width="412" height="892" loading="lazy" alt="Свайп вправо: на карточке штамп «Оставить»"><p>Вправо — оставить</p></li>
+<li><img class="frame" src="img/shot-video.webp" width="412" height="892" loading="lazy" alt="Карточка с видео и кнопкой воспроизведения"><p>Видео прямо в приложении</p></li>
+<li><img class="frame" src="img/shot-trash.webp" width="412" height="892" loading="lazy" alt="Экран корзины с удалёнными фото"><p>Корзина под рукой</p></li>
 </ul>
+</div>
+</section>
 
-<a class="btn" href="photos-swipe.apk" download>Скачать APK</a>
-<p class="meta">Версия __VERSION__ · __SIZE__ · сборка __DATE__ (__COMMIT__)</p>
-<p class="sha">SHA-256: <code>__SHA256__</code></p>
+<section class="band dark">
+<div class="wrap split">
+<div>
+<h2>Ошиблись? Верните фото</h2>
+<p class="days">30 дней</p>
+<p>Приложение только перемещает фото в корзину и само ничего не удаляет безвозвратно. Откройте корзину прямо в приложении и верните снимок одним нажатием. Через 30 дней Google удалит его окончательно.</p>
+</div>
+<img class="frame" src="img/shot-trash.webp" width="412" height="892" loading="lazy" alt="Корзина в приложении: фото можно вернуть">
+</div>
+</section>
 
-<section>
-<h2>Как установить</h2>
-<ol>
-<li>Нужен Android 7.0 или новее.</li>
-<li>Скачайте APK на телефон и откройте файл.</li>
-<li>Если Android попросит, разрешите установку из этого источника (браузера или файлового менеджера).</li>
-<li>Play Protect может предупредить о приложении не из Google Play. Если доверяете источнику, откройте «Подробнее» и выберите «Всё равно установить».</li>
+<section class="band">
+<div class="wrap">
+<h2>Ваши фото остаются вашими</h2>
+<dl class="facts">
+<div><dt>Вход на странице Google</dt><dd>Вы входите в аккаунт на странице самого Google внутри приложения.</dd></div>
+<div><dt>Без своих серверов и аналитики</dt><dd>Приложение работает напрямую с Google Фото. Для этого нужен интернет.</dd></div>
+<div><dt>Прогресс на телефоне</dt><dd>Можно закрыть приложение и продолжить с того же места.</dd></div>
+<div><dt>Код на виду</dt><dd>Всё лежит <a href="https://github.com/DCDie/photos-swipe">на GitHub</a>: можно посмотреть, что делает приложение.</dd></div>
+<div><dt>Бесплатно и без рекламы</dt><dd>Весь APK занимает __SIZE__.</dd></div>
+<div><dt>Фото крупно и видео</dt><dd>Нажмите на карточку, чтобы приблизить фото или посмотреть видео.</dd></div>
+</dl>
+</div>
+</section>
+
+<section class="band tint">
+<div class="wrap">
+<h2>Установка за четыре шага</h2>
+<ol class="steps">
+<li>Скачайте APK на телефон с Android 7.0 или новее.</li>
+<li>Откройте файл. Если Android попросит, разрешите установку из этого источника.</li>
+<li>Play Protect может предупредить о приложении не из Google Play. Если доверяете источнику, нажмите «Подробнее» → «Всё равно установить».</li>
+<li>Откройте Photos Swipe и войдите в аккаунт на странице Google.</li>
 </ol>
+</div>
 </section>
 
-<section>
-<h2>Возможности</h2>
-<ul>
-<li>Свайпы и кнопки «Удалить» и «Оставить»</li>
-<li>Целое фото без обрезки, дата, метки «Видео» и «Серия»</li>
-<li>Полноэкранный просмотр фото с зумом и видео</li>
-<li>Очередь и история сохраняются после перезапуска</li>
-<li>Только перемещение в корзину; корзина открывается прямо в приложении</li>
-</ul>
+<section class="band">
+<div class="wrap">
+<h2>Вопросы</h2>
+<details><summary>Это безопасно?</summary><p>Вход выполняется на странице самого Google. У приложения нет своих серверов и аналитики, а исходный код можно посмотреть на GitHub.</p></details>
+<details><summary>Что видит Google?</summary><p>Приложение открывает Google Фото внутри себя и нажимает те же кнопки, что и вы. Для Google это ваш обычный вход и ваши действия в аккаунте.</p></details>
+<details><summary>Что, если я удалил по ошибке?</summary><p>Откройте корзину в меню приложения и верните фото. Оно лежит там 30 дней, потом Google удаляет его окончательно.</p></details>
+<details><summary>Почему приложения нет в Google Play?</summary><p>Это неофициальный личный проект. Он распространяется APK-файлом, поэтому Android и Play Protect могут показать предупреждение.</p></details>
+<details><summary>Может ли оно сломаться, если Google что-то поменяет?</summary><p>Да. Приложение опирается на разметку и подписи кнопок Google Фото. Если они изменятся, удаление может перестать проходить, пока приложение не обновят.</p></details>
+</div>
 </section>
 
-<section>
-<h2>Важно знать</h2>
-<p>Вход выполняется на странице самого Google внутри приложения. Приложение не отправляет ваши данные ни на какие другие серверы.</p>
-<p>Приложение рассчитано на русский интерфейс Google Фото. Если Google изменит разметку или подписи кнопок, удаление может перестать работать.</p>
-<p>Это неофициальное приложение, оно не связано с Google и не одобрено им.</p>
+<section class="band end">
+<div class="wrap">
+<h2>Наведите порядок в галерее</h2>
+<a class="btn" href="photos-swipe.apk" download>Скачать APK</a>
+<p class="meta">Версия __VERSION__ · __SIZE__ · Android 7.0+ · бесплатно</p>
+</div>
 </section>
+</main>
 
 <footer>
+<div class="wrap">
 <p><a href="https://github.com/DCDie/photos-swipe">Исходный код на GitHub</a></p>
+<p>SHA-256: <code>__SHA256__</code><br>Сборка __DATE__, коммит __COMMIT__</p>
+<p>Неофициальное приложение: не связано с Google и не одобрено им.</p>
+</div>
 </footer>
-</main>
+<a class="btn sticky" id="sticky" href="photos-swipe.apk" download hidden>Скачать APK</a>
+
+<script>
+(function () {
+  var cards = [['sunset', '12 июля'], ['sea', '3 августа'], ['cat', '19 сентября'], ['city', '7 октября'],
+    ['forest', '22 мая'], ['balloons', '1 июня'], ['coffee', '14 ноября'], ['receipt', '28 ноября']];
+  var stage = document.getElementById('stage'), demo = document.getElementById('demo');
+  var still = matchMedia('(prefers-reduced-motion: reduce)');
+  var next = 0, n = [0, 0], busy = false, drag = null, touched = false, top, under;
+
+  function make() {
+    var c = cards[next++ % cards.length], d = document.createElement('div'), src = 'img/scenes/' + c[0] + '.svg';
+    d.innerHTML = '<img class="blur" alt="" src="' + src + '"><img class="photo" alt="Пример фото" src="' + src + '">' +
+      '<div class="cap">' + c[1] + '</div><div class="tintc"></div><div class="stamp sdel">УДАЛИТЬ</div><div class="stamp skeep">ОСТАВИТЬ</div>';
+    stage.prepend(d);
+    return d;
+  }
+  function paint(dx, dy) {
+    var p = Math.min(1, Math.abs(dx) / (stage.clientWidth * 0.28)), t = top.querySelector('.tintc');
+    top.style.transform = 'translate(' + dx + 'px,' + dy / 3 + 'px) rotate(' + dx / 22 + 'deg)';
+    top.querySelector('.sdel').style.opacity = dx < 0 ? p : 0;
+    top.querySelector('.skeep').style.opacity = dx > 0 ? p : 0;
+    t.style.background = dx < 0 ? '#ff5c5c' : '#34d399';
+    t.style.opacity = p * 0.25;
+  }
+  function springBack() {
+    drag = null;
+    stage.classList.add('back');
+    paint(0, 0);
+  }
+  function act(dir) {
+    if (busy) return;
+    busy = touched = true; drag = null;
+    stage.classList.add('back');
+    paint(dir * stage.clientWidth * 1.4, 0);
+    under.className = 'card';
+    n[dir < 0 ? 0 : 1]++;
+    document.getElementById('count').textContent = 'Удалено: ' + n[0] + ' · Оставлено: ' + n[1];
+    setTimeout(function () {
+      stage.classList.remove('back');
+      top.remove(); top = under; under = make(); under.className = 'card under';
+      busy = false;
+    }, still.matches ? 0 : 220);
+  }
+  top = make(); top.className = 'card';
+  under = make(); under.className = 'card under';
+
+  stage.addEventListener('pointerdown', function (e) {
+    if (busy || drag || e.button > 0 || e.target !== top) return;
+    touched = true;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
+    stage.classList.remove('back');
+    top.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener('pointermove', function (e) {
+    if (drag && e.pointerId === drag.id) paint(e.clientX - drag.x, e.clientY - drag.y);
+  });
+  stage.addEventListener('pointerup', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var dx = e.clientX - drag.x, flick = Math.abs(dx) > 40 && e.timeStamp - drag.t < 250;
+    if (flick || Math.abs(dx) > stage.clientWidth * 0.28) act(dx < 0 ? -1 : 1);
+    else springBack();
+  });
+  stage.addEventListener('pointercancel', springBack);
+  demo.addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (b) act(+b.dataset.dir);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (e.altKey || e.ctrlKey || e.metaKey || (e.target !== document.body && !demo.contains(e.target))) return;
+    if (demo.getBoundingClientRect().bottom < 0) return;
+    e.preventDefault();
+    act(e.key === 'ArrowLeft' ? -1 : 1);
+  });
+  setTimeout(function () {
+    if (touched || still.matches || !top.animate) return;
+    top.animate([{ transform: 'none' }, { transform: 'translateX(-28px) rotate(-3deg)' }, { transform: 'translateX(24px) rotate(2deg)' }, { transform: 'none' }],
+      { duration: 1100, easing: 'ease-in-out' });
+  }, 1800);
+
+  var sticky = document.getElementById('sticky');
+  if (window.IntersectionObserver) new IntersectionObserver(function (es) {
+    var e = es[es.length - 1];
+    sticky.hidden = e.isIntersecting || e.boundingClientRect.top > 0;
+  }).observe(document.getElementById('hero-btn'));
+})();
+</script>
 </body>
 </html>
