@@ -4,8 +4,9 @@
 
 <h3>Разберите Google Фото свайпами: влево — в корзину, вправо — оставить.</h3>
 
-<a href="https://github.com/DCDie/photos-swipe/releases/latest/download/photos-swipe.apk"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C_APK-1f5fd0?style=for-the-badge&logo=android&logoColor=white" height="44" alt="Скачать APK"></a>
-<a href="https://dcdie.github.io/photos-swipe/"><img src="https://img.shields.io/badge/%D0%A1%D0%B0%D0%B9%D1%82-0d0f12?style=for-the-badge" height="44" alt="Сайт"></a>
+<a href="https://github.com/DCDie/photos-swipe/releases/latest/download/photos-swipe.apk"><img src="site/img/download.svg" width="320" alt="Скачать APK"></a>
+
+<a href="https://dcdie.github.io/photos-swipe/"><b>Попробовать демо в браузере</b></a>
 
 [![Релиз](https://img.shields.io/github/v/release/DCDie/photos-swipe?label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7)](https://github.com/DCDie/photos-swipe/releases/latest)
 [![Сборка](https://github.com/DCDie/photos-swipe/actions/workflows/build.yml/badge.svg)](https://github.com/DCDie/photos-swipe/actions/workflows/build.yml)
@@ -18,7 +19,7 @@
 
 <table align="center">
 <tr>
-<td width="360"><img src="site/img/demo.gif" width="360" alt="Фото смахивают влево и вправо"></td>
+<td width="300"><img src="site/img/demo.gif" width="280" alt="Фото смахивают влево и вправо"></td>
 <td>
 
 **Одно фото — одно решение.** Смахнули влево — снимок уходит в корзину, вправо — остаётся.
