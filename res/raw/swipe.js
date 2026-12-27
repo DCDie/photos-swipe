@@ -13,6 +13,11 @@
     var re = isMenu ? /^только текущ/i : /^(удалить|переместить|в корзину)/i;
     return texts.findIndex(function (t) { return re.test(String(t).trim()); });
   }
+  // разовое уведомление Google о сроке корзины перед обычным подтверждением; \s — в тексте бывают nbsp
+  function pickNotice(text, texts) {
+    if (!/восстановить\s+объекты\s+из\s+корзины/i.test(text)) return -1;
+    return texts.findIndex(function (t) { return /^[оo][кk],\s+продолжить$/i.test(String(t).trim()); });
+  }
   // только «Восстановить»: рядом на странице «Удалить навсегда»; -1 = ничего не нажимать
   function pickRestore(labels) { return labels.indexOf('Восстановить'); }
   function decide(dx, dy, vx, width) {
@@ -29,7 +34,7 @@
     return { s: s, x: clamp(px - (px - v.x) * k + dx, box.cw, box.w), y: clamp(py - (py - v.y) * k + dy, box.ch, box.h) };
   }
   if (typeof window === 'undefined') {
-    module.exports = { parseLabel: parseLabel, bigUrl: bigUrl, pickChoice: pickChoice, pickRestore: pickRestore, decide: decide, zoomView: zoomView };
+    module.exports = { parseLabel: parseLabel, bigUrl: bigUrl, pickChoice: pickChoice, pickNotice: pickNotice, pickRestore: pickRestore, decide: decide, zoomView: zoomView };
     return;
   }
 
@@ -163,7 +168,7 @@
     for (var i = 0; i < boxes.length; i++) {
       var isMenu = boxes[i].getAttribute('role') === 'menu';
       var els = all(boxes[i], isMenu ? '[role^=menuitem]' : 'button,[role=button]').filter(function (b) { return b.textContent.trim(); });
-      if (els.length) return { isMenu: isMenu, els: els };
+      if (els.length) return { isMenu: isMenu, els: els, text: boxes[i].textContent };
     }
     return null;
   }
@@ -206,12 +211,26 @@
         p = await watch(f, 1500, function (s) { return popup(s.d); });
       }
       if (!p) { step('no popup'); return false; }
-      var n = pickChoice(p.isMenu, p.els.map(function (e) { return e.textContent; }));
-      if (n < 0 || !tap(f, p.els[n], id)) { step('no choice'); return false; }
-      step(p.isMenu ? 'menu' : 'dialog');
-      return !!(await watch(f, 6000, function (s) {
+      function texts(p) { return p.els.map(function (e) { return e.textContent.trim(); }); }
+      function trashed(s) {
         return trashRpc(s.w, id) && (s.path.indexOf(id) === -1 || /перемещен[оаы]? в корзину/i.test(s.d.body.innerText));
-      }));
+      }
+      var k = p.isMenu ? -1 : pickNotice(p.text, texts(p));
+      if (k >= 0 && tap(f, p.els[k], id)) {
+        step('notice');
+        // после «ОК» Google либо удаляет сразу, либо показывает обычное подтверждение; само уведомление закрывается не мгновенно
+        p = await watch(f, 6000, function (s) {
+          if (trashed(s)) return 'trashed';
+          var q = popup(s.d);
+          if (q && pickNotice(q.text, texts(q)) < 0) return q;
+        });
+        if (p === 'trashed') return true;
+        if (!p) return false;
+      }
+      var n = pickChoice(p.isMenu, texts(p));
+      if (n < 0 || !tap(f, p.els[n], id)) { step(('no choice: ' + texts(p).join(' | ')).slice(0, 120)); return false; }
+      step(p.isMenu ? 'menu' : 'dialog');
+      return !!(await watch(f, 6000, trashed));
     });
     if (!ok && tapped) {
       // сигналов нет: удалённое фото Google сам перекидывает с /photo/ на /trash/
