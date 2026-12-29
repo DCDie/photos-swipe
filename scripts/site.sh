@@ -18,4 +18,5 @@ page="$(sed -e "s/__VERSION__/$VERSION/g" -e "s/__DATE__/$DATE/g" -e "s/__SIZE__
   -e "s/__SHA256__/$SHA/g" -e "s/__COMMIT__/$COMMIT/g" "$ROOT/site/index.html")"
 printf '%s\n' "$page" > "$OUT/index.html"
 [ "$OUT" -ef "$ROOT/site" ] || cp -R "$ROOT/site/icon.png" "$ROOT/site/img" "$OUT/"
-cp "$APK" "$OUT/photos-swipe.apk"
+cp "$APK" "$OUT/swipoteka.apk"
+cp "$APK" "$OUT/photos-swipe.apk" # старое имя: внешние ссылки должны работать

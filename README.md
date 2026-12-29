@@ -1,12 +1,14 @@
 <div align="center">
 
-<a href="https://dcdie.github.io/photos-swipe/"><img src="site/img/banner.png" width="100%" alt="Photos Swipe: разбор Google Фото свайпами"></a>
+<a href="https://dcdie.github.io/photos-swipe/"><img src="site/img/banner.png" width="100%" alt="Swipoteka: разбор Google Фото свайпами"></a>
 
 <h3>Разберите Google Фото свайпами: влево — в корзину, вправо — оставить.</h3>
 
-<a href="https://github.com/DCDie/photos-swipe/releases/latest/download/photos-swipe.apk"><img src="site/img/download.svg" width="320" alt="Скачать APK"></a>
+<a href="https://github.com/DCDie/photos-swipe/releases/latest/download/swipoteka.apk"><img src="site/img/download.svg" width="320" alt="Скачать APK"></a>
 
 <a href="https://dcdie.github.io/photos-swipe/"><b>Попробовать демо в браузере</b></a>
+
+Раньше приложение называлось Photos Swipe: установленное обновляется поверх, данные сохраняются. Есть и <a href="https://github.com/DCDie/swipoteka">версия для iPhone</a>.
 
 [![Релиз](https://img.shields.io/github/v/release/DCDie/photos-swipe?label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7)](https://github.com/DCDie/photos-swipe/releases/latest)
 [![Сборка](https://github.com/DCDie/photos-swipe/actions/workflows/build.yml/badge.svg)](https://github.com/DCDie/photos-swipe/actions/workflows/build.yml)
@@ -53,10 +55,10 @@
 
 ## Установка
 
-1. [Скачайте APK](https://github.com/DCDie/photos-swipe/releases/latest/download/photos-swipe.apk) на телефон с Android 7.0 или новее.
+1. [Скачайте APK](https://github.com/DCDie/photos-swipe/releases/latest/download/swipoteka.apk) на телефон с Android 7.0 или новее.
 2. Откройте файл. Если Android попросит, разрешите установку из этого источника.
 3. Play Protect может предупредить о приложении не из Google Play. Если доверяете источнику, нажмите «Подробнее» → «Всё равно установить».
-4. Откройте Photos Swipe и войдите в аккаунт на странице Google. Нужен интернет.
+4. Откройте Swipoteka и войдите в аккаунт на странице Google. Нужен интернет.
 
 ## Вопросы
 

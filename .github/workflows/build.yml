@@ -106,6 +106,7 @@ jobs:
             echo "Release v$VERSION already exists, skipping"
             exit 0
           fi
-          mv App.apk photos-swipe.apk
-          gh release create "v$VERSION" photos-swipe.apk --target "$GITHUB_SHA" --generate-notes \
-            --notes "Установка: скачайте photos-swipe.apk на телефон (Android 7.0+), откройте файл и разрешите установку из этого источника."
+          mv App.apk swipoteka.apk
+          cp swipoteka.apk photos-swipe.apk # старое имя: внешние ссылки должны работать
+          gh release create "v$VERSION" swipoteka.apk photos-swipe.apk --target "$GITHUB_SHA" --generate-notes \
+            --notes "Установка: скачайте swipoteka.apk на телефон (Android 7.0+), откройте файл и разрешите установку из этого источника."

@@ -217,7 +217,7 @@ async function banner() {
     .card img{width:100%;height:100%;object-fit:cover}
     .stamp{position:absolute;top:18px;padding:4px 10px;border:3px solid;border-radius:10px;background:rgba(13,15,18,.86);font-size:21px;font-weight:700}
     </style>
-    <div class="text"><img class="icon" src="${icon}" alt=""><h1>Photos Swipe</h1><p class="lead">Разберите Google Фото свайпами</p><p class="meta">Android · 73 КБ · бесплатно · без рекламы</p></div>
+    <div class="text"><img class="icon" src="${icon}" alt=""><h1>Swipoteka</h1><p class="lead">Разберите Google Фото свайпами</p><p class="meta">Android · 73 КБ · бесплатно · без рекламы</p></div>
     <div class="phone"><img src="${screen}" alt=""></div>
     <div class="card" style="left:694px;top:262px;transform:rotate(-15deg)"><img src="${svg('receipt')}" alt=""><b class="stamp" style="right:8px;color:#ff5c5c;transform:rotate(10deg)">УДАЛИТЬ</b></div>
     <div class="card" style="left:1056px;top:132px;transform:rotate(14deg)"><img src="${svg('balloons')}" alt=""><b class="stamp" style="left:6px;color:#34d399;transform:rotate(-10deg)">ОСТАВИТЬ</b></div>`;

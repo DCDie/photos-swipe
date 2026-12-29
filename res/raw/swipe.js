@@ -1,4 +1,4 @@
-// Photos Swipe: оверлей поверх сетки photos.google.com. Влево — в корзину, вправо — оставить.
+// Swipoteka: оверлей поверх сетки photos.google.com. Влево — в корзину, вправо — оставить.
 (function () {
   // ===== чистые функции (проверяются scripts/check_swipe.mjs) =====
   function parseLabel(label) {
@@ -1075,9 +1075,9 @@
   }
 
   function openOnboarding() {
-    onb = node('gs-layer gs-onb', '<h1>Photos Swipe</h1><p>Влево — в корзину Google (30 дней на восстановление). Вправо — оставить. Нажмите на фото, чтобы открыть его на весь экран.</p>' +
+    onb = node('gs-layer gs-onb', '<h1>Swipoteka</h1><p>Влево — в корзину Google (30 дней на восстановление). Вправо — оставить. Нажмите на фото, чтобы открыть его на весь экран.</p>' +
       '<button class="gs-btn gs-primary" data-act="close">Начать</button>');
-    onb.setAttribute('role', 'dialog'); onb.setAttribute('aria-modal', 'true'); onb.setAttribute('aria-label', 'Photos Swipe');
+    onb.setAttribute('role', 'dialog'); onb.setAttribute('aria-modal', 'true'); onb.setAttribute('aria-label', 'Swipoteka');
     show(onb);
   }
   function closeOnboarding() { var el = onb; onb = null; set('gs_onb2', '1'); unshow(el); }
