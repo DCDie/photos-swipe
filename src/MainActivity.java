@@ -8,7 +8,7 @@ import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
     static final String SIGNIN_URL = "https://accounts.google.com/signin/v2/identifier?continue=" +
-        "https%3A%2F%2Fphotos.google.com%2F&hl=ru";
+        "https%3A%2F%2Fphotos.google.com%2F&hl=";
     static final int BG = 0xFF0D0F12;
     static final int ACCENT = 0xFF2F6FEB;
     static final String PHOTOS_URL = "https://photos.google.com/";
@@ -36,6 +36,9 @@ public class MainActivity extends Activity {
                 && String.valueOf(u.getPath()).startsWith("/photos/about");
     }
 
+    // язык берём из ресурсов: в нём уже учтён выбор языка приложения в настройках Android 13+
+    String signinUrl() { return SIGNIN_URL + getString(R.string.lang); }
+
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     private static android.widget.FrameLayout.LayoutParams centered(int w, int h) {
@@ -61,13 +64,13 @@ public class MainActivity extends Activity {
         box.setOrientation(android.widget.LinearLayout.VERTICAL);
         box.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
         android.widget.TextView text = new android.widget.TextView(this);
-        text.setText("Нет соединения с интернетом");
+        text.setText(R.string.no_connection);
         text.setTextColor(0xFFE6E8EB);
         text.setTextSize(15);
         text.setPadding(dp(16), 0, dp(16), dp(16));
         box.addView(text, new android.widget.LinearLayout.LayoutParams(-2, -2)); // иначе ширина обрезается по кнопке
         android.widget.Button retry = new android.widget.Button(this);
-        retry.setText("Повторить");
+        retry.setText(R.string.retry);
         retry.setAllCaps(false);
         retry.setTextColor(0xFFFFFFFF);
         android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
@@ -117,7 +120,7 @@ public class MainActivity extends Activity {
     // лендинг разлогиненного и необязательные напоминания после входа не показываем; true — загружен другой адрес
     boolean skipPage(android.net.Uri u) {
         String to;
-        if (isPromo(u)) to = SIGNIN_URL;
+        if (isPromo(u)) to = signinUrl();
         else if ("gds.google.com".equals(u.getHost()) && !gdsSkipped) {
             gdsSkipped = true; // один раз: если Google вернёт туда снова, показываем, а не зацикливаемся
             to = PHOTOS_URL;
@@ -244,7 +247,7 @@ public class MainActivity extends Activity {
                 act.showCover();
                 android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
                 cm.removeAllCookies(removed -> {
-                    act.web.loadUrl(SIGNIN_URL);
+                    act.web.loadUrl(act.signinUrl());
                     cm.flush();
                 });
             });
@@ -313,7 +316,8 @@ public class MainActivity extends Activity {
             } catch (Throwable t) { return; }
             byte[] all = bos.toByteArray();
             if (all.length == 0) return;
-            try { view.evaluateJavascript(new String(all, "UTF-8"), null); }
+            // язык — той же строкой кода, что и скрипт: задан до запуска на любом пути инъекции
+            try { view.evaluateJavascript("window.__gsLang='" + act.getString(R.string.lang) + "';\n" + new String(all, "UTF-8"), null); }
             catch (Throwable t) { }
         }
     }

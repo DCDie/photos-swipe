@@ -8,8 +8,8 @@ OUT="${2:-$ROOT/out/site}"
 [ -f "$APK" ] || { echo "ERROR: no APK at $APK (run scripts/build.sh)" >&2; exit 1; }
 
 VERSION="$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$ROOT/AndroidManifest.xml")"
-DATE="$(date -u +%d.%m.%Y)"
-SIZE="$(( ($(wc -c < "$APK") + 1023) / 1024 )) КБ"
+DATE="$(date -u +%Y-%m-%d)" # ISO читается одинаково на обоих языках
+SIZE="$(( ($(wc -c < "$APK") + 1023) / 1024 ))" # КБ / KB дописывает сама страница
 SHA="$(shasum -a 256 "$APK" | cut -d' ' -f1)"
 COMMIT="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo local)"
 

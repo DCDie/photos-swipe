@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang">en</string>
+    <string name="no_connection">No internet connection</string>
+    <string name="retry">Try again</string>
+</resources>

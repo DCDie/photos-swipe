@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest package="com.gphotos.swipe" xmlns:android="http://schemas.android.com/apk/res/android"
-    android:versionCode="8" android:versionName="2.6">
+    android:versionCode="9" android:versionName="2.7">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <application android:label="Swipoteka" android:icon="@mipmap/ic_launcher" android:allowBackup="false"
-        android:usesCleartextTraffic="false" android:hardwareAccelerated="true">
+        android:usesCleartextTraffic="false" android:hardwareAccelerated="true"
+        android:localeConfig="@xml/locales_config">
         <activity android:name=".MainActivity" android:exported="true"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Swipe"

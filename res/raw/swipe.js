@@ -3,7 +3,8 @@
   // ===== чистые функции (проверяются scripts/check_swipe.mjs) =====
   function parseLabel(label) {
     var s = String(label || '');
-    var date = s.match(/\d{1,2}\s+[а-яё]+\.?\s+\d{4}\s*г\./i);
+    // главная сетка на языке аккаунта: «28 сент. 2026 г.» или «Sep 28, 2026»
+    var date = s.match(/\d{1,2}\s+[а-яё]+\.?\s+\d{4}\s*г\./i) || s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},\s+\d{4}/i);
     var stack = /^\s*стопка/i.test(s) && s.match(/(\d+)\s+фото в серии/i);
     return { video: /^\s*(видео|video)/i.test(s), date: date ? date[0] : '', stack: stack ? +stack[1] : 0 };
   }
@@ -47,6 +48,9 @@
   var pol;
   try { pol = trustedTypes.createPolicy('gs-swipe', { createHTML: function (h) { return h; } }); }
   catch (e) { pol = { createHTML: function (h) { return h; } }; }
+  // язык интерфейса задаёт MainActivity; с Google всё равно говорим по-русски (hl=ru)
+  var LANG = window.__gsLang || (/^ru/i.test(navigator.language) ? 'ru' : 'en');
+  function L(ru, en) { return LANG === 'ru' ? ru : en; }
   var REDUCE = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   // ===== хранилище и лог =====
@@ -265,7 +269,7 @@
           delete item.tries;
           queue.push(item); saveQueue();
           pending.shift(); savePending();
-          toast('Не удалось удалить фото — вернул в очередь');
+          toast(L('Не удалось удалить фото — вернул в очередь', 'Couldn’t delete the photo. It’s back in the queue'));
           sync();
         } else {
           savePending();
@@ -331,7 +335,7 @@
           if (e === AUTH) {
             pushLog('RESTORE', 'сессия истекла');
             restoring.splice(0).forEach(markTile);
-            toast('Войдите в аккаунт заново');
+            toast(L('Войдите в аккаунт заново', 'Please sign in again'));
             break;
           }
           pushLog('ERR', 'restore: ' + (e && e.message || e));
@@ -348,7 +352,7 @@
           if (i !== -1) { queue.splice(i, 1); saveQueue(); sync(); }
         }
         markTile(id);
-        toast(ok ? 'Фото возвращено' : 'Не удалось вернуть фото');
+        toast(ok ? L('Фото возвращено', 'Photo restored') : L('Не удалось вернуть фото', 'Couldn’t restore the photo'));
       }
     } finally { restoreBusy = false; }
   }
@@ -568,19 +572,19 @@
     '@media (prefers-reduced-motion:reduce){.gs-back .gs-card{transition:opacity .22s}.gs-under{transform:none}}'
   ].join('\n');
 
-  var CARD = '<div class="gs-card" tabindex="0" role="button" aria-label="Открыть на весь экран"><div class="gs-pic"></div>' +
-    '<div class="gs-nopic" hidden>Превью недоступно</div>' +
+  var CARD = '<div class="gs-card" tabindex="0" role="button" aria-label="' + L('Открыть на весь экран', 'Open full screen') + '"><div class="gs-pic"></div>' +
+    '<div class="gs-nopic" hidden>' + L('Превью недоступно', 'Preview unavailable') + '</div>' +
     '<div class="gs-play" hidden>' + I_PLAY + '</div>' +
-    '<div class="gs-cap"><span class="gs-date"></span><span class="gs-chip gs-video">' + I_PLAY + 'Видео</span><span class="gs-chip gs-series"></span></div>' +
-    '<div class="gs-tint"></div><div class="gs-stamp gs-del">УДАЛИТЬ</div><div class="gs-stamp gs-keep">ОСТАВИТЬ</div></div>';
+    '<div class="gs-cap"><span class="gs-date"></span><span class="gs-chip gs-video">' + I_PLAY + L('Видео', 'Video') + '</span><span class="gs-chip gs-series"></span></div>' +
+    '<div class="gs-tint"></div><div class="gs-stamp gs-del">' + L('УДАЛИТЬ', 'DELETE') + '</div><div class="gs-stamp gs-keep">' + L('ОСТАВИТЬ', 'KEEP') + '</div></div>';
   function roundBtn(act, cls, ic, text) {
     return '<div class="gs-act"><button class="gs-round ' + cls + '" data-act="' + act + '" aria-label="' + text + '">' + ic + '</button><span class="gs-muted">' + text + '</span></div>';
   }
   var APP = '<div class="gs-main"><header class="gs-head"><div aria-live="polite"><div class="gs-count" id="gs-count"></div><div class="gs-sub" id="gs-sub"></div></div>' +
-    '<button class="gs-ibtn" data-act="menu" aria-label="Меню">' + I_DOTS + '</button></header>' +
+    '<button class="gs-ibtn" data-act="menu" aria-label="' + L('Меню', 'Menu') + '">' + I_DOTS + '</button></header>' +
     '<div class="gs-stage" id="gs-stage">' + CARD + CARD +
-    '<div class="gs-state" id="gs-state" aria-live="polite" hidden><div class="gs-spin"></div><div id="gs-statetext"></div><button class="gs-btn gs-primary" data-act="rescan">Найти новые фото</button></div></div>' +
-    '<div class="gs-actions">' + roundBtn('left', 'gs-red', I_TRASH, 'Удалить') + roundBtn('right', 'gs-green', I_CHECK, 'Оставить') + '</div></div>' +
+    '<div class="gs-state" id="gs-state" aria-live="polite" hidden><div class="gs-spin"></div><div id="gs-statetext"></div><button class="gs-btn gs-primary" data-act="rescan">' + L('Найти новые фото', 'Find new photos') + '</button></div></div>' +
+    '<div class="gs-actions">' + roundBtn('left', 'gs-red', I_TRASH, L('Удалить', 'Delete')) + roundBtn('right', 'gs-green', I_CHECK, L('Оставить', 'Keep')) + '</div></div>' +
     '<div class="gs-toast" id="gs-toast" role="status" hidden></div>';
 
   var app, main, stage, topCard, underCard, viewer = null, sheet = null, logBox = null, listBox = null, onb = null, toastTimer = 0, busy = false, drag = null;
@@ -597,13 +601,13 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 3000);
   }
   function update() {
-    q('#gs-count').textContent = queue.length + ' в очереди';
-    q('#gs-sub').textContent = [scanning ? 'Собираю… ' + found : '', pending.length ? 'Удаляется ' + pending.length : ''].filter(Boolean).join(' · ');
+    q('#gs-count').textContent = queue.length + L(' в очереди', ' left');
+    q('#gs-sub').textContent = [scanning ? L('Собираю… ', 'Collecting… ') + found : '', pending.length ? L('Удаляется ', 'Deleting ') + pending.length : ''].filter(Boolean).join(' · ');
     var st = q('#gs-state');
     st.hidden = queue.length > 0 || !!topCard.gsItem;
     st.querySelector('.gs-spin').hidden = !scanning;
     st.querySelector('button').hidden = scanning;
-    q('#gs-statetext').textContent = scanning ? 'Собираю фото…' : get('gs_scan_y') === 'end' ? 'Всё разобрано' : 'Фото не найдены';
+    q('#gs-statetext').textContent = scanning ? L('Собираю фото…', 'Collecting photos…') : get('gs_scan_y') === 'end' ? L('Всё разобрано', 'All sorted') : L('Фото не найдены', 'No photos found');
     app.querySelectorAll('.gs-round').forEach(function (b) { b.disabled = !topCard.gsItem; });
     trashHint();
   }
@@ -618,7 +622,7 @@
       card.querySelector('.gs-video').hidden = !video;
       card.querySelector('.gs-play').hidden = !(video && item.thumb);
       var series = card.querySelector('.gs-series');
-      series.hidden = !info.stack; series.textContent = 'Серия · ' + info.stack;
+      series.hidden = !info.stack; series.textContent = L('Серия · ', 'Stack · ') + info.stack;
     }
     if (card.gsItem === item && (!item || card.gsThumb || !item.thumb)) return;
     card.gsItem = item; card.gsThumb = item && item.thumb;
@@ -759,11 +763,11 @@
     if (viewer) return;
     var video = item.video || parseLabel(item.label).video;
     var el = node('gs-layer gs-view', (video ? '<video playsinline controlslist="nofullscreen nodownload noremoteplayback" disablepictureinpicture></video>' : '<div class="gs-zoom"><img alt=""></div>') +
-      '<div class="gs-spin"></div><div class="gs-nopic" hidden></div><button class="gs-ibtn gs-x" data-act="close" aria-label="Закрыть">' + I_X + '</button>' +
-      (from === 'trash' ? '<button class="gs-btn gs-unrestore" data-act="restore">Вернуть из корзины</button>' : '') +
-      (from === 'kept' ? '<button class="gs-btn gs-unrestore gs-red" data-act="totrash">В корзину</button>' : ''));
+      '<div class="gs-spin"></div><div class="gs-nopic" hidden></div><button class="gs-ibtn gs-x" data-act="close" aria-label="' + L('Закрыть', 'Close') + '">' + I_X + '</button>' +
+      (from === 'trash' ? '<button class="gs-btn gs-unrestore" data-act="restore">' + L('Вернуть из корзины', 'Restore from trash') + '</button>' : '') +
+      (from === 'kept' ? '<button class="gs-btn gs-unrestore gs-red" data-act="totrash">' + L('В корзину', 'Move to trash') + '</button>' : ''));
     el.gsItem = item;
-    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', video ? 'Видео' : 'Фото');
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', video ? L('Видео', 'Video') : L('Фото', 'Photo'));
     el.tabIndex = -1;
     viewer = el;
     show(el);
@@ -773,7 +777,7 @@
       var msg = el.querySelector('.gs-nopic');
       msg.textContent = error || ''; msg.hidden = !error;
     }
-    if (!item.thumb) done(video ? 'Видео не удалось загрузить' : 'Превью недоступно');
+    if (!item.thumb) done(video ? L('Видео не удалось загрузить', 'Couldn’t load the video') : L('Превью недоступно', 'Preview unavailable'));
     else if (video) playVideo(el, item.thumb, done);
     else showPhoto(el, item.thumb, done);
   }
@@ -785,7 +789,7 @@
     function attempt() {
       v.controls = false;
       el.querySelector('.gs-spin').hidden = false;
-      if (i >= list.length) { release(); v.removeAttribute('poster'); return done('Видео не удалось загрузить'); }
+      if (i >= list.length) { release(); v.removeAttribute('poster'); return done(L('Видео не удалось загрузить', 'Couldn’t load the video')); }
       timer = setTimeout(function () { fail('timeout'); }, 20000);
       v.src = base + list[i] + '?authuser=0';
       var p = v.play();
@@ -817,7 +821,7 @@
     img.onload = function () { done(); };
     img.onerror = function () {
       if (img.getAttribute('src') !== thumb) img.src = thumb;
-      else { img.hidden = true; done('Превью недоступно'); }
+      else { img.hidden = true; done(L('Превью недоступно', 'Preview unavailable')); }
     };
     img.src = bigUrl(thumb);
     hd.onload = function () { img.hidden = false; img.src = hd.src; };
@@ -871,9 +875,9 @@
   // ===== списки: корзина и оставленные =====
   function openList(title, kept) {
     var box = node('gs-layer gs-trash', '<div class="gs-loghead"><h2>' + title + '<div class="gs-muted"></div></h2>' +
-      '<button class="gs-ibtn" data-act="close" aria-label="Закрыть">' + I_X + '</button></div>' +
+      '<button class="gs-ibtn" data-act="close" aria-label="' + L('Закрыть', 'Close') + '">' + I_X + '</button></div>' +
       '<div class="gs-tscroll"><div class="gs-grid"></div><div class="gs-tstate" aria-live="polite"><div class="gs-spin"></div><p></p>' +
-      '<button class="gs-btn gs-primary" data-act="retry">Повторить</button></div></div>');
+      '<button class="gs-btn gs-primary" data-act="retry">' + L('Повторить', 'Try again') + '</button></div></div>');
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', title);
     box.gsKept = kept;
     listBox = box;
@@ -884,19 +888,19 @@
   // корзина — свой экран поверх скрытого iframe со списком Google
   function openTrash() {
     if (listBox) return;
-    var box = openList('Корзина');
+    var box = openList(L('Корзина', 'Trash'));
     trashHint();
     loadTrash(box);
   }
   // оставленные — локальный список, рисуется порциями по мере прокрутки
   function openKept() {
     if (listBox) return;
-    var box = openList('Оставленные', true), ids = Object.keys(store.kept).reverse(), shown = 0;
+    var box = openList(L('Оставленные', 'Kept'), true), ids = Object.keys(store.kept).reverse(), shown = 0;
     var view = box.querySelector('.gs-tscroll'), grid = box.querySelector('.gs-grid');
     box.gsMore = function () {
       if (shown >= ids.length || view.scrollHeight - view.scrollTop - view.clientHeight > 2 * view.clientHeight) return;
       var part = ids.slice(shown, shown += 90), tiles = part.map(function (id) {
-        var t = makeTile(grid, id, '<span class="gs-muted">Нет превью</span>', '');
+        var t = makeTile(grid, id, '<span class="gs-muted">' + L('Нет превью', 'No preview') + '</span>', '');
         fillTile(t, {});
         return t;
       });
@@ -912,8 +916,8 @@
   }
   function keptHead() {
     var n = Object.keys(store.kept).length;
-    listBox.querySelector('h2 .gs-muted').textContent = n + ' · новые сверху';
-    listBox.querySelector('.gs-tstate p').textContent = n ? '' : 'Пока ничего не оставлено';
+    listBox.querySelector('h2 .gs-muted').textContent = n + L(' · новые сверху', ' · newest first');
+    listBox.querySelector('.gs-tstate p').textContent = n ? '' : L('Пока ничего не оставлено', 'Nothing kept yet');
   }
   async function refreshKept(el, item, done) {
     var got = null;
@@ -927,7 +931,7 @@
       saveKept(item, item.t || 0);
     }
     if (viewer !== el) return; // закрыли, пока ждали
-    if (!got) return done('Превью недоступно');
+    if (!got) return done(L('Превью недоступно', 'Preview unavailable'));
     closeViewer(); // заново: фото могло оказаться видео
     openItem(item, 'kept', true);
   }
@@ -942,18 +946,18 @@
     delete store.kept[id]; delete restored[id]; saveStore();
     listBox.querySelector('[data-id="' + id + '"]').remove();
     keptHead(); listBox.gsMore();
-    toast('Отправлено в корзину');
+    toast(L('Отправлено в корзину', 'Moved to trash'));
     update(); worker();
   }
   function trashHint() {
-    if (listBox && !listBox.gsKept) listBox.querySelector('h2 .gs-muted').textContent = 'Нажмите на фото, чтобы посмотреть, или на стрелку, чтобы вернуть' +
-      (pending.length ? ' · ещё удаляется: ' + pending.length : '');
+    if (listBox && !listBox.gsKept) listBox.querySelector('h2 .gs-muted').textContent = L('Нажмите на фото, чтобы посмотреть, или на стрелку, чтобы вернуть', 'Tap a photo to view it, or the arrow to restore it') +
+      (pending.length ? L(' · ещё удаляется: ', ' · still deleting: ') + pending.length : '');
   }
   function trashState(box, state) {
     var st = box.querySelector('.gs-tstate');
     box.gsState = state = state || box.gsState;
     st.querySelector('.gs-spin').hidden = state !== 'loading';
-    st.querySelector('p').textContent = state === 'fail' ? 'Не удалось открыть корзину' : state === 'done' && !box.querySelector('.gs-tile') ? 'Корзина пуста' : '';
+    st.querySelector('p').textContent = state === 'fail' ? L('Не удалось открыть корзину', 'Couldn’t open the trash') : state === 'done' && !box.querySelector('.gs-tile') ? L('Корзина пуста', 'Trash is empty') : '';
     st.querySelector('button').hidden = state !== 'fail';
   }
   function markTile(id) {
@@ -973,7 +977,8 @@
   }
   function fillTile(t, info) {
     var item = Object.assign(t.gsItem, info), open = t.querySelector('.gs-open'), img = open.querySelector('img'), thumb = item.thumb;
-    open.setAttribute('aria-label', item.label || (item.video ? 'Видео' : 'Фото'));
+    // подписи из скрытых фреймов русские — в английском интерфейсе только тип
+    open.setAttribute('aria-label', L(item.label, '') || (item.video ? L('Видео', 'Video') : L('Фото', 'Photo')));
     if (item.video && !open.querySelector('.gs-mark')) open.insertAdjacentHTML('beforeend', pol.createHTML(I_PLAY.replace('<svg ', '<svg class="gs-mark" ')));
     if (!thumb) return;
     img.onerror = function () {
@@ -991,7 +996,7 @@
       if (t && t.gsItem.thumb) return;
       var label = a.getAttribute('aria-label') || '', video = parseLabel(label).video, thumb = thumbOf(a);
       var fresh = !t;
-      if (fresh) t = makeTile(grid, id, '', '<button class="gs-undo" data-act="undo" aria-label="Вернуть">' + I_UNDO + '</button><div class="gs-spin"></div>');
+      if (fresh) t = makeTile(grid, id, '', '<button class="gs-undo" data-act="undo" aria-label="' + L('Вернуть', 'Restore') + '">' + I_UNDO + '</button><div class="gs-spin"></div>');
       fillTile(t, { thumb: thumb, label: label, video: video });
       if (fresh) markTile(id);
       if (!thumb) blank = true;
@@ -1037,24 +1042,24 @@
 
   function openSheet() {
     var item = function (a, text, cls) { return '<button class="gs-item ' + (cls || '') + '" data-act="' + a + '">' + text + '</button>'; };
-    sheet = node('gs-layer gs-sheetwrap', '<div class="gs-sheet" role="dialog" aria-modal="true" aria-label="Меню">' +
-      item('rescan', 'Найти новые фото') + item('kept', 'Оставленные') + item('trash', 'Корзина') + item('log', 'Журнал') + item('askout', 'Выйти из аккаунта', 'gs-red') +
-      '<div class="gs-muted">Удалено: ' + Object.keys(store.done).length + ' · Оставлено: ' + Object.keys(store.kept).length + '</div></div>');
+    sheet = node('gs-layer gs-sheetwrap', '<div class="gs-sheet" role="dialog" aria-modal="true" aria-label="' + L('Меню', 'Menu') + '">' +
+      item('rescan', L('Найти новые фото', 'Find new photos')) + item('kept', L('Оставленные', 'Kept')) + item('trash', L('Корзина', 'Trash')) + item('log', L('Журнал', 'Log')) + item('askout', L('Выйти из аккаунта', 'Sign out'), 'gs-red') +
+      '<div class="gs-muted">' + L('Удалено: ', 'Deleted: ') + Object.keys(store.done).length + L(' · Оставлено: ', ' · Kept: ') + Object.keys(store.kept).length + '</div></div>');
     sheet.addEventListener('click', function (e) { if (e.target === sheet) closeSheet(); });
     show(sheet);
   }
   function closeSheet() { var el = sheet; sheet = null; if (el) unshow(el); }
   function askLogout() {
     var box = sheet.querySelector('.gs-sheet');
-    box.innerHTML = pol.createHTML('<p class="gs-ask">Выйти из аккаунта Google? Очередь и история останутся на телефоне.</p>' +
-      '<div class="gs-row"><button class="gs-btn" data-act="closesheet">Отмена</button><button class="gs-btn gs-red" data-act="logout">Выйти</button></div>');
+    box.innerHTML = pol.createHTML('<p class="gs-ask">' + L('Выйти из аккаунта Google? Очередь и история останутся на телефоне.', 'Sign out of your Google account? Your queue and history stay on this phone.') + '</p>' +
+      '<div class="gs-row"><button class="gs-btn" data-act="closesheet">' + L('Отмена', 'Cancel') + '</button><button class="gs-btn gs-red" data-act="logout">' + L('Выйти', 'Sign out') + '</button></div>');
     box.querySelector('button').focus();
   }
 
   function openLog() {
-    logBox = node('gs-layer gs-log', '<div class="gs-loghead"><h2>Журнал</h2><button class="gs-btn" data-act="copy">Скопировать</button>' +
-      '<button class="gs-ibtn" data-act="close" aria-label="Закрыть">' + I_X + '</button></div><pre></pre>');
-    logBox.setAttribute('role', 'dialog'); logBox.setAttribute('aria-modal', 'true'); logBox.setAttribute('aria-label', 'Журнал');
+    logBox = node('gs-layer gs-log', '<div class="gs-loghead"><h2>' + L('Журнал', 'Log') + '</h2><button class="gs-btn" data-act="copy">' + L('Скопировать', 'Copy') + '</button>' +
+      '<button class="gs-ibtn" data-act="close" aria-label="' + L('Закрыть', 'Close') + '">' + I_X + '</button></div><pre></pre>');
+    logBox.setAttribute('role', 'dialog'); logBox.setAttribute('aria-modal', 'true'); logBox.setAttribute('aria-label', L('Журнал', 'Log'));
     var pre = logBox.querySelector('pre');
     pre.textContent = logs.join('\n');
     show(logBox);
@@ -1068,15 +1073,15 @@
       ta.value = text; logBox.appendChild(ta); ta.select();
       var ok = document.execCommand('copy');
       ta.remove();
-      toast(ok ? 'Скопировано' : 'Не удалось скопировать');
+      toast(ok ? L('Скопировано', 'Copied') : L('Не удалось скопировать', 'Couldn’t copy'));
     }
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('Скопировано'); }, fallback);
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast(L('Скопировано', 'Copied')); }, fallback);
     else fallback();
   }
 
   function openOnboarding() {
-    onb = node('gs-layer gs-onb', '<h1>Swipoteka</h1><p>Влево — в корзину Google (30 дней на восстановление). Вправо — оставить. Нажмите на фото, чтобы открыть его на весь экран.</p>' +
-      '<button class="gs-btn gs-primary" data-act="close">Начать</button>');
+    onb = node('gs-layer gs-onb', '<h1>Swipoteka</h1><p>' + L('Влево — в корзину Google (30 дней на восстановление). Вправо — оставить. Нажмите на фото, чтобы открыть его на весь экран.', 'Swipe left to move a photo to the Google Photos trash (restorable for 30 days), right to keep it. Tap a photo to open it full screen.') + '</p>' +
+      '<button class="gs-btn gs-primary" data-act="close">' + L('Начать', 'Start') + '</button>');
     onb.setAttribute('role', 'dialog'); onb.setAttribute('aria-modal', 'true'); onb.setAttribute('aria-label', 'Swipoteka');
     show(onb);
   }
@@ -1116,7 +1121,7 @@
     if (!document.body) return setTimeout(start, 50);
     var style = document.createElement('style');
     style.textContent = CSS;
-    app = node('', APP); app.id = 'gs-app';
+    app = node('', APP); app.id = 'gs-app'; app.lang = LANG;
     app.appendChild(style);
     main = q('.gs-main'); stage = q('#gs-stage');
     topCard = stage.children[0]; underCard = stage.children[1];

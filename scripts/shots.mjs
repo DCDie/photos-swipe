@@ -1,5 +1,6 @@
 // node scripts/shots.mjs — пересобирает картинки для README и сайта (site/img/) из настоящего res/raw/swipe.js
 // на нарисованных «фото» site/img/scenes/. Сеть не нужна: всё отдаётся локально через CDP Fetch.
+// shot-*.webp — русские, shot-*-en.webp, demo.gif и banner.png — английские.
 // Нужны Google Chrome (или $CHROME), magick, cwebp.
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
@@ -16,7 +17,16 @@ const W = 412, H = 892;
 const tmp = mkdtempSync(join(tmpdir(), 'gs-shots-'));
 const run = (cmd, ...args) => execFileSync(cmd, args, { stdio: ['ignore', 'ignore', 'inherit'] });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const scene = (name) => readFileSync(join(IMG, 'scenes', name + '.svg'), 'utf8');
+let lang = 'ru';
+const L = (ru, en) => lang === 'ru' ? ru : en;
+// на чеке единственный текст в сценах — для английских картинок переводим
+const RECEIPT_EN = { 'ПРОДУКТЫ': 'GROCERIES', 'КАССОВЫЙ ЧЕК № 0417': 'RECEIPT № 0417', 'МОЛОКО 3,2%': 'MILK 3.2%', 'ХЛЕБ БОРОДИНСКИЙ': 'RYE BREAD',
+  'ЯБЛОКИ 1,2 КГ': 'APPLES 1.2 KG', 'СЫР ГАУДА': 'GOUDA CHEESE', 'КОФЕ В ЗЁРНАХ': 'COFFEE BEANS', 'ПАКЕТ': 'BAG', 'БАНАНЫ 0,8 КГ': 'BANANAS 0.8 KG',
+  'ИТОГ': 'TOTAL', 'СПАСИБО ЗА ПОКУПКУ!': 'THANK YOU!' };
+function scene(name) {
+  const svg = readFileSync(join(IMG, 'scenes', name + '.svg'), 'utf8');
+  return lang === 'ru' ? svg : svg.replace(/>([^<]+)<\/text>/g, (all, text) => RECEIPT_EN[text] ? `>${RECEIPT_EN[text]}</text>` : all);
+}
 
 // ===== Chrome + CDP =====
 const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
@@ -70,9 +80,11 @@ function onPaused({ requestId, request }) {
 // ===== данные =====
 const nb = '\u00a0';
 const DATES = ['28 сент.', '27 сент.', '14 сент.', '2 сент.', '30 авг.', '21 авг.', '9 авг.', '26 июля', '18 июля', '5 июля', '23 июня', '8 июня'];
-function item(id, name, i = 0, video = false) {
-  const date = `${DATES[i % DATES.length]} 2026 г.`.replace(/ /g, nb);
-  return { id, thumb: `${ORIGIN}/img/${name}=w400-h400-no?authuser=0`, video, label: `${video ? 'Видео' : 'Фотография'}${nb}– Вертикальная ориентация${nb}– ${date}, 19:44:33` };
+const DATES_EN = ['Sep 28', 'Sep 27', 'Sep 14', 'Sep 2', 'Aug 30', 'Aug 21', 'Aug 9', 'Jul 26', 'Jul 18', 'Jul 5', 'Jun 23', 'Jun 8'];
+// подписи главной сетки — на языке аккаунта; корзина читается скрытым фреймом с hl=ru, там всегда русские
+function item(id, name, i = 0, video = false, ru = lang === 'ru') {
+  const date = (ru ? `${DATES[i % DATES.length]} 2026 г.` : `${DATES_EN[i % DATES.length]}, 2026`).replace(/ /g, nb);
+  return { id, thumb: `${ORIGIN}/img/${name}=w400-h400-no?authuser=0`, video, label: ru ? `${video ? 'Видео' : 'Фотография'}${nb}– Вертикальная ориентация${nb}– ${date}, 19:44:33` : `${video ? 'Video' : 'Photo'} - Portrait - ${date}, 7:44:33${nb}PM` };
 }
 const ALL = ['sunset', 'sea', 'cat', 'city', 'forest', 'balloons', 'coffee', 'receipt'];
 function queueOf(first, videos = []) {
@@ -99,7 +111,7 @@ async function settle() {
 async function openApp(queue) {
   await viewport(W, H, 2, true);
   await goto('/');
-  await js(`localStorage.clear(); sessionStorage.clear();
+  await js(`window.__gsLang = '${lang}'; localStorage.clear(); sessionStorage.clear();
     localStorage.setItem('gphoto_q_v1', ${JSON.stringify(JSON.stringify(queue))});
     localStorage.setItem('gphoto_swipe_v1', '{"kept":{},"done":{}}');
     localStorage.setItem('gs_onb2', '1'); localStorage.setItem('gs_scan_y', 'end');
@@ -127,7 +139,7 @@ async function midSwipe(queue, dx, name) {
   await mouse('mousePressed', X0, Y0);
   for (let i = 1; i <= 8; i++) await mouse('mouseMoved', X0 + dx * i / 8, Y0 - 24 * i / 8);
   await until(`[...document.querySelectorAll('.gs-top .gs-stamp')].some(e => e.style.opacity === '1')`);
-  webp(await shot(join(tmp, name + '.png')), name + '.webp');
+  webp(await shot(join(tmp, name + lang + '.png')), name + L('', '-en') + '.webp');
 }
 
 // ===== корзина =====
@@ -135,13 +147,13 @@ const TILES = ['receipt', 'cat', 'sea~330,300,330', 'city', 'coffee', 'balloons~
   'receipt~230,180,450', 'sea', 'cat~200,300,470', 'balloons', 'city~0,0,520', 'sunset', 'coffee~590,60,290', 'forest~330,720,330', 'sea~0,640,560', 'city~140,640,520'];
 async function trash() {
   trashHtml = '<!doctype html><meta charset="utf-8"><title>Корзина</title><body>Корзина' + TILES.map((n, i) =>
-    `<a href="/trash/AF1gone${i}" aria-label="${item('', 'sea', i >> 1, i === 9 || i === 3).label}"><div data-latest-bg="${ORIGIN}/img/${n}=w400">.</div></a>`).join('');
+    `<a href="/trash/AF1gone${i}" aria-label="${item('', 'sea', i >> 1, i === 9 || i === 3, true).label}"><div data-latest-bg="${ORIGIN}/img/${n}=w400">.</div></a>`).join('');
   await openApp(queueOf(['sunset', 'sea']));
   await js(`document.querySelector('[data-act=menu]').click(); document.querySelector('[data-act=trash]').click(); 1`);
   await until(`document.querySelectorAll('.gs-tile').length === ${TILES.length} && document.querySelector('.gs-tstate .gs-spin').hidden`);
   await js(`document.activeElement.blur(); 1`);
   await settle();
-  webp(await shot(join(tmp, 'trash.png')), 'shot-trash.webp', 74);
+  webp(await shot(join(tmp, 'trash' + lang + '.png')), 'shot-trash' + L('', '-en') + '.webp', 74);
 }
 
 // ===== demo.gif =====
@@ -217,10 +229,10 @@ async function banner() {
     .card img{width:100%;height:100%;object-fit:cover}
     .stamp{position:absolute;top:18px;padding:4px 10px;border:3px solid;border-radius:10px;background:rgba(13,15,18,.86);font-size:21px;font-weight:700}
     </style>
-    <div class="text"><img class="icon" src="${icon}" alt=""><h1>Swipoteka</h1><p class="lead">Разберите Google Фото свайпами</p><p class="meta">Android · 73 КБ · бесплатно · без рекламы</p></div>
+    <div class="text"><img class="icon" src="${icon}" alt=""><h1>Swipoteka</h1><p class="lead">Sort Google Photos by swiping</p><p class="meta">Android · 78 KB · free · no ads</p></div>
     <div class="phone"><img src="${screen}" alt=""></div>
-    <div class="card" style="left:694px;top:262px;transform:rotate(-15deg)"><img src="${svg('receipt')}" alt=""><b class="stamp" style="right:8px;color:#ff5c5c;transform:rotate(10deg)">УДАЛИТЬ</b></div>
-    <div class="card" style="left:1056px;top:132px;transform:rotate(14deg)"><img src="${svg('balloons')}" alt=""><b class="stamp" style="left:6px;color:#34d399;transform:rotate(-10deg)">ОСТАВИТЬ</b></div>`;
+    <div class="card" style="left:694px;top:262px;transform:rotate(-15deg)"><img src="${svg('receipt')}" alt=""><b class="stamp" style="right:8px;color:#ff5c5c;transform:rotate(10deg)">DELETE</b></div>
+    <div class="card" style="left:1056px;top:132px;transform:rotate(14deg)"><img src="${svg('balloons')}" alt=""><b class="stamp" style="left:6px;color:#34d399;transform:rotate(-10deg)">KEEP</b></div>`;
   await viewport(1280, 640, 1, false);
   await goto('/banner');
   await js(`Promise.all([...document.images].map(i => i.decode()))`);
@@ -245,15 +257,18 @@ try {
   await send('Page.enable');
   await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
 
-  await midSwipe(queueOf(['receipt', 'cat']), -114, 'shot-delete');
-  await midSwipe(queueOf(['sunset', 'forest']), 114, 'shot-keep');
-  await openApp(queueOf(['sea', 'city'], ['sea']));
-  webp(await shot(join(tmp, 'video.png')), 'shot-video.webp');
-  await trash();
+  for (lang of ['ru', 'en']) { // после цикла остаётся 'en' — для гифки и баннера
+    await midSwipe(queueOf(['receipt', 'cat']), -114, 'shot-delete');
+    await midSwipe(queueOf(['sunset', 'forest']), 114, 'shot-keep');
+    await openApp(queueOf(['sea', 'city'], ['sea']));
+    webp(await shot(join(tmp, 'video' + lang + '.png')), 'shot-video' + L('', '-en') + '.webp');
+    await trash();
+  }
   await demo();
   await banner();
 
-  for (const [name, max] of [['shot-delete.webp', 120], ['shot-keep.webp', 120], ['shot-video.webp', 120], ['shot-trash.webp', 120], ['demo.gif', 3072], ['banner.png', 1000]]) {
+  const shots = ['delete', 'keep', 'video', 'trash'].flatMap((n) => [[`shot-${n}.webp`, 120], [`shot-${n}-en.webp`, 120]]);
+  for (const [name, max] of [...shots, ['demo.gif', 3072], ['banner.png', 1000]]) {
     const kb = statSync(join(IMG, name)).size / 1024;
     console.log(name.padEnd(18), kb.toFixed(0), 'КБ');
     assert(kb < max, `${name} тяжелее ${max} КБ`);

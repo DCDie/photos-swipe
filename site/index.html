@@ -1,20 +1,52 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en" data-title-en="Swipoteka: sort Google Photos by swiping" data-title-ru="Swipoteka — разберите Google Фото свайпами">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2f6feb">
-<title>Swipoteka — разберите Google Фото свайпами</title>
-<meta name="description" content="Бесплатное Android-приложение без рекламы: свайп влево — фото в корзину Google Фото, вправо — остаётся. Неофициальное.">
+<title>Swipoteka: sort Google Photos by swiping</title>
+<meta name="description" content="Free Android app with no ads: swipe left to move a photo to the Google Photos trash, right to keep it. Unofficial.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Swipoteka — разберите Google Фото свайпами">
-<meta property="og:description" content="Влево — в корзину, вправо — оставить. Бесплатный APK для Android 7.0+.">
+<meta property="og:title" content="Swipoteka: sort Google Photos by swiping">
+<meta property="og:description" content="Swipe left to trash, right to keep. Free APK for Android 7.0+.">
 <meta property="og:url" content="https://dcdie.github.io/photos-swipe/">
 <meta property="og:image" content="https://dcdie.github.io/photos-swipe/img/banner.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png">
+<script>
+// язык ставим до первой отрисовки; без скрипта виден английский
+(function () {
+  var root = document.documentElement, lang;
+  try { lang = localStorage.getItem('lang'); } catch (e) {}
+  if (lang !== 'en' && lang !== 'ru') lang = /^ru/i.test(navigator.language) ? 'ru' : 'en';
+  root.classList.add('js');
+  function setLang(next) {
+    root.lang = next;
+    root.classList.toggle('ru', next === 'ru');
+    document.title = root.getAttribute('data-title-' + next);
+    document.querySelectorAll('[data-set-lang]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.setLang === next); });
+    // aria-label и alt спанами не переключить: русский текст в data-ru
+    document.querySelectorAll('[data-ru]').forEach(function (e) {
+      var a = e.hasAttribute('alt') ? 'alt' : 'aria-label';
+      if (!e.dataset.en) e.dataset.en = e.getAttribute(a);
+      e.setAttribute(a, e.dataset[next]);
+    });
+  }
+  setLang(lang);
+  document.addEventListener('DOMContentLoaded', function () {
+    setLang(root.lang);
+    document.querySelectorAll('[data-set-lang]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        setLang(b.dataset.setLang);
+        try { localStorage.setItem('lang', b.dataset.setLang); } catch (e) {}
+      });
+    });
+  });
+})();
+</script>
 <style>
 *{box-sizing:border-box}
+html:not(.ru) body [lang=ru],html.ru body [lang=en],html:not(.js) .needs-js{display:none!important}
 html{scroll-behavior:smooth}
 body{margin:0;background:#fff;color:#0d0f12;font:17px/1.55 system-ui,Roboto,sans-serif}
 img{max-width:100%}
@@ -30,6 +62,9 @@ h2{font-size:clamp(28px,4vw,40px);line-height:1.15;letter-spacing:-.01em;margin:
 .hero{background:linear-gradient(115deg,#2f6feb 0,#1f5fd0 55%,#34d399 100%);color:#fff;overflow:hidden}
 .hero .wrap{display:grid;grid-template-columns:1fr 340px;gap:48px;align-items:center;min-height:100vh;padding-top:32px;padding-bottom:32px}
 .brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:20px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.lang button{min-width:44px;min-height:44px;border:1px solid #fff;border-radius:22px;background:none;color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer}
+.lang button[aria-pressed=true]{background:#fff;color:#0d0f12}
 .brand img{border-radius:14px;box-shadow:0 0 0 2px rgba(255,255,255,.5)}
 .lead{font-size:20px;max-width:30rem;margin:0 0 28px}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:64px;padding:0 40px;border-radius:32px;background:#fff;color:#0d0f12;font-size:21px;font-weight:700;text-decoration:none;box-shadow:0 10px 30px rgba(13,15,18,.25)}
@@ -84,7 +119,7 @@ footer code{user-select:all}
 @media (max-width:820px){
 .hero .wrap{grid-template-columns:minmax(0,1fr);gap:24px;min-height:0;text-align:center}
 .hero{background:linear-gradient(175deg,#2f6feb 0,#1f5fd0 55%,#34d399 100%)}
-.brand{justify-content:center}
+.top{justify-content:center}
 h1{margin:16px 0 12px}
 .lead{margin:0 auto 20px;font-size:18px}
 .band{padding:52px 0}
@@ -103,21 +138,22 @@ footer{padding-bottom:96px}
 <header class="hero">
 <div class="wrap">
 <div>
-<div class="brand"><img src="icon.png" width="56" height="56" alt="">Swipoteka</div>
-<h1>Разберите Google&nbsp;Фото свайпами</h1>
-<p class="lead">Смахните влево&nbsp;— снимок уйдёт в корзину, вправо&nbsp;— останется.</p>
-<a class="btn" id="hero-btn" href="swipoteka.apk" download>Скачать APK</a>
-<p class="meta">Версия __VERSION__ · __SIZE__ · Android 7.0+ · бесплатно</p>
+<div class="top"><div class="brand"><img src="icon.png" width="56" height="56" alt="">Swipoteka</div>
+<span class="lang needs-js"><button type="button" data-set-lang="en">EN</button> <button type="button" data-set-lang="ru">RU</button></span></div>
+<h1><span lang="en">Sort Google&nbsp;Photos by swiping</span><span lang="ru">Разберите Google&nbsp;Фото свайпами</span></h1>
+<p class="lead"><span lang="en">Swipe left to move a photo to the trash, right to keep it.</span><span lang="ru">Смахните влево&nbsp;— снимок уйдёт в корзину, вправо&nbsp;— останется.</span></p>
+<a class="btn" id="hero-btn" href="swipoteka.apk" download><span lang="en">Download APK</span><span lang="ru">Скачать APK</span></a>
+<p class="meta"><span lang="en">Version __VERSION__ · __SIZE__ KB · Android 7.0+ · free</span><span lang="ru">Версия __VERSION__ · __SIZE__ КБ · Android 7.0+ · бесплатно</span></p>
 </div>
 <div class="demo" id="demo">
-<p class="try">Попробуйте: смахните карточку</p>
+<p class="try"><span lang="en">Try it: swipe the card</span><span lang="ru">Попробуйте: смахните карточку</span></p>
 <div class="phone">
 <div class="screen">
-<p class="count" id="count" aria-live="polite">Удалено: 0 · Оставлено: 0</p>
+<p class="count" id="count" aria-live="polite"><span lang="en">Deleted: <b data-n="0">0</b> · Kept: <b data-n="1">0</b></span><span lang="ru">Удалено: <b data-n="0">0</b> · Оставлено: <b data-n="1">0</b></span></p>
 <div class="stage" id="stage"></div>
 <div class="actions">
-<button type="button" data-dir="-1" aria-label="Удалить"><i style="color:#ff5c5c"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg></i>Удалить</button>
-<button type="button" data-dir="1" aria-label="Оставить"><i style="color:#34d399"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>Оставить</button>
+<button type="button" data-dir="-1"><i style="color:#ff5c5c"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg></i><span lang="en">Delete</span><span lang="ru">Удалить</span></button>
+<button type="button" data-dir="1"><i style="color:#34d399"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span lang="en">Keep</span><span lang="ru">Оставить</span></button>
 </div>
 </div>
 </div>
@@ -128,12 +164,12 @@ footer{padding-bottom:96px}
 <main>
 <section class="band tint">
 <div class="wrap">
-<h2>Как это выглядит</h2>
-<ul class="shots" tabindex="0" aria-label="Снимки экрана">
-<li><img class="frame" src="img/shot-delete.webp" width="412" height="892" loading="lazy" alt="Свайп влево: на карточке штамп «Удалить»"><p>Влево — в корзину</p></li>
-<li><img class="frame" src="img/shot-keep.webp" width="412" height="892" loading="lazy" alt="Свайп вправо: на карточке штамп «Оставить»"><p>Вправо — оставить</p></li>
-<li><img class="frame" src="img/shot-video.webp" width="412" height="892" loading="lazy" alt="Карточка с видео и кнопкой воспроизведения"><p>Видео прямо в приложении</p></li>
-<li><img class="frame" src="img/shot-trash.webp" width="412" height="892" loading="lazy" alt="Экран корзины с удалёнными фото"><p>Корзина под рукой</p></li>
+<h2><span lang="en">What it looks like</span><span lang="ru">Как это выглядит</span></h2>
+<ul class="shots" tabindex="0" aria-label="Screenshots" data-ru="Снимки экрана">
+<li><img class="frame" src="img/shot-delete-en.webp" width="412" height="892" loading="lazy" lang="en" alt="Swipe left: the card shows a DELETE stamp"><img class="frame" src="img/shot-delete.webp" width="412" height="892" loading="lazy" lang="ru" alt="Свайп влево: на карточке штамп «Удалить»"><p><span lang="en">Left: to trash</span><span lang="ru">Влево — в корзину</span></p></li>
+<li><img class="frame" src="img/shot-keep-en.webp" width="412" height="892" loading="lazy" lang="en" alt="Swipe right: the card shows a KEEP stamp"><img class="frame" src="img/shot-keep.webp" width="412" height="892" loading="lazy" lang="ru" alt="Свайп вправо: на карточке штамп «Оставить»"><p><span lang="en">Right: keep</span><span lang="ru">Вправо — оставить</span></p></li>
+<li><img class="frame" src="img/shot-video-en.webp" width="412" height="892" loading="lazy" lang="en" alt="Video card with a play button"><img class="frame" src="img/shot-video.webp" width="412" height="892" loading="lazy" lang="ru" alt="Карточка с видео и кнопкой воспроизведения"><p><span lang="en">Videos play in the app</span><span lang="ru">Видео прямо в приложении</span></p></li>
+<li><img class="frame" src="img/shot-trash-en.webp" width="412" height="892" loading="lazy" lang="en" alt="Trash screen with deleted photos"><img class="frame" src="img/shot-trash.webp" width="412" height="892" loading="lazy" lang="ru" alt="Экран корзины с удалёнными фото"><p><span lang="en">Trash at hand</span><span lang="ru">Корзина под рукой</span></p></li>
 </ul>
 </div>
 </section>
@@ -141,81 +177,82 @@ footer{padding-bottom:96px}
 <section class="band dark">
 <div class="wrap split">
 <div>
-<h2>Ошиблись? Верните фото</h2>
-<p class="days">30 дней</p>
-<p>Приложение только перемещает фото в корзину и само ничего не удаляет безвозвратно. Откройте корзину прямо в приложении и верните снимок одним нажатием. Через 30 дней Google удалит его окончательно.</p>
+<h2><span lang="en">Changed your mind? Restore it</span><span lang="ru">Ошиблись? Верните фото</span></h2>
+<p class="days"><span lang="en">30 days</span><span lang="ru">30 дней</span></p>
+<p><span lang="en">The app only moves photos to the trash and never deletes anything permanently. Open the trash right in the app and restore a photo with one tap. After 30 days Google deletes it for good.</span><span lang="ru">Приложение только перемещает фото в корзину и само ничего не удаляет безвозвратно. Откройте корзину прямо в приложении и верните снимок одним нажатием. Через 30 дней Google удалит его окончательно.</span></p>
 </div>
-<img class="frame" src="img/shot-trash.webp" width="412" height="892" loading="lazy" alt="Корзина в приложении: фото можно вернуть">
+<img class="frame" src="img/shot-trash-en.webp" width="412" height="892" loading="lazy" lang="en" alt="Trash in the app: photos can be restored"><img class="frame" src="img/shot-trash.webp" width="412" height="892" loading="lazy" lang="ru" alt="Корзина в приложении: фото можно вернуть">
 </div>
 </section>
 
 <section class="band">
 <div class="wrap">
-<h2>Ваши фото остаются вашими</h2>
+<h2><span lang="en">Your photos stay yours</span><span lang="ru">Ваши фото остаются вашими</span></h2>
 <dl class="facts">
-<div><dt>Вход на странице Google</dt><dd>Вы входите в аккаунт на странице самого Google внутри приложения.</dd></div>
-<div><dt>Без своих серверов и аналитики</dt><dd>Приложение работает напрямую с Google Фото. Для этого нужен интернет.</dd></div>
-<div><dt>Прогресс на телефоне</dt><dd>Можно закрыть приложение и продолжить с того же места. Оставленные фото можно пересмотреть.</dd></div>
-<div><dt>Код на виду</dt><dd>Всё лежит <a href="https://github.com/DCDie/photos-swipe">на GitHub</a>: можно посмотреть, что делает приложение.</dd></div>
-<div><dt>Бесплатно и без рекламы</dt><dd>Весь APK занимает __SIZE__.</dd></div>
-<div><dt>Фото крупно и видео</dt><dd>Нажмите на карточку, чтобы приблизить фото или посмотреть видео.</dd></div>
+<div><dt><span lang="en">Sign in on Google’s page</span><span lang="ru">Вход на странице Google</span></dt><dd><span lang="en">You sign in on Google’s own page inside the app.</span><span lang="ru">Вы входите в аккаунт на странице самого Google внутри приложения.</span></dd></div>
+<div><dt><span lang="en">No servers or analytics of its own</span><span lang="ru">Без своих серверов и аналитики</span></dt><dd><span lang="en">The app works directly with Google Photos. It needs the internet.</span><span lang="ru">Приложение работает напрямую с Google Фото. Для этого нужен интернет.</span></dd></div>
+<div><dt><span lang="en">Progress stays on your phone</span><span lang="ru">Прогресс на телефоне</span></dt><dd><span lang="en">Close the app and continue where you left off. You can review the photos you kept.</span><span lang="ru">Можно закрыть приложение и продолжить с того же места. Оставленные фото можно пересмотреть.</span></dd></div>
+<div><dt><span lang="en">Open source</span><span lang="ru">Код на виду</span></dt><dd><span lang="en">Everything is <a href="https://github.com/DCDie/photos-swipe">on GitHub</a>, so you can see what the app does.</span><span lang="ru">Всё лежит <a href="https://github.com/DCDie/photos-swipe">на GitHub</a>: можно посмотреть, что делает приложение.</span></dd></div>
+<div><dt><span lang="en">Free, no ads</span><span lang="ru">Бесплатно и без рекламы</span></dt><dd><span lang="en">The whole APK is __SIZE__ KB.</span><span lang="ru">Весь APK занимает __SIZE__ КБ.</span></dd></div>
+<div><dt><span lang="en">Zoom and video</span><span lang="ru">Фото крупно и видео</span></dt><dd><span lang="en">Tap a card to zoom into a photo or watch a video.</span><span lang="ru">Нажмите на карточку, чтобы приблизить фото или посмотреть видео.</span></dd></div>
 </dl>
 </div>
 </section>
 
 <section class="band tint">
 <div class="wrap">
-<h2>Установка за четыре шага</h2>
+<h2><span lang="en">Install in four steps</span><span lang="ru">Установка за четыре шага</span></h2>
 <ol class="steps">
-<li>Скачайте APK на телефон с Android 7.0 или новее.</li>
-<li>Откройте файл. Если Android попросит, разрешите установку из этого источника.</li>
-<li>Play Protect может предупредить о приложении не из Google Play. Если доверяете источнику, нажмите «Подробнее» → «Всё равно установить».</li>
-<li>Откройте Swipoteka и войдите в аккаунт на странице Google.</li>
+<li><span lang="en">Download the APK on a phone with Android 7.0 or later.</span><span lang="ru">Скачайте APK на телефон с Android 7.0 или новее.</span></li>
+<li><span lang="en">Open the file. If Android asks, allow installs from this source.</span><span lang="ru">Откройте файл. Если Android попросит, разрешите установку из этого источника.</span></li>
+<li><span lang="en">Play Protect may warn about an app from outside Google Play. If you trust the source, tap More details → Install anyway.</span><span lang="ru">Play Protect может предупредить о приложении не из Google Play. Если доверяете источнику, нажмите «Подробнее» → «Всё равно установить».</span></li>
+<li><span lang="en">Open Swipoteka and sign in on Google’s page.</span><span lang="ru">Откройте Swipoteka и войдите в аккаунт на странице Google.</span></li>
 </ol>
 </div>
 </section>
 
 <section class="band">
 <div class="wrap">
-<h2>Вопросы</h2>
-<details><summary>Это безопасно?</summary><p>Вход выполняется на странице самого Google. У приложения нет своих серверов и аналитики, а исходный код можно посмотреть на GitHub.</p></details>
-<details><summary>Что видит Google?</summary><p>Приложение открывает Google Фото внутри себя и нажимает те же кнопки, что и вы. Для Google это ваш обычный вход и ваши действия в аккаунте.</p></details>
-<details><summary>Что, если я удалил по ошибке?</summary><p>Откройте корзину в меню приложения и верните фото. Оно лежит там 30 дней, потом Google удаляет его окончательно.</p></details>
-<details><summary>Почему приложения нет в Google Play?</summary><p>Это неофициальный личный проект. Он распространяется APK-файлом, поэтому Android и Play Protect могут показать предупреждение.</p></details>
-<details><summary>Может ли оно сломаться, если Google что-то поменяет?</summary><p>Да. Приложение опирается на разметку и подписи кнопок Google Фото. Если они изменятся, удаление может перестать проходить, пока приложение не обновят.</p></details>
+<h2><span lang="en">Questions</span><span lang="ru">Вопросы</span></h2>
+<details><summary><span lang="en">Is it safe?</span><span lang="ru">Это безопасно?</span></summary><p><span lang="en">You sign in on Google’s own page. The app has no servers or analytics of its own, and the source code is on GitHub.</span><span lang="ru">Вход выполняется на странице самого Google. У приложения нет своих серверов и аналитики, а исходный код можно посмотреть на GitHub.</span></p></details>
+<details><summary><span lang="en">What does Google see?</span><span lang="ru">Что видит Google?</span></summary><p><span lang="en">The app opens Google Photos inside itself and presses the same buttons you would. To Google it is your usual sign-in and your own actions.</span><span lang="ru">Приложение открывает Google Фото внутри себя и нажимает те же кнопки, что и вы. Для Google это ваш обычный вход и ваши действия в аккаунте.</span></p></details>
+<details><summary><span lang="en">What if I deleted by mistake?</span><span lang="ru">Что, если я удалил по ошибке?</span></summary><p><span lang="en">Open the trash from the app menu and restore the photo. It stays there for 30 days, then Google deletes it for good.</span><span lang="ru">Откройте корзину в меню приложения и верните фото. Оно лежит там 30 дней, потом Google удаляет его окончательно.</span></p></details>
+<details><summary><span lang="en">Why isn’t it on Google Play?</span><span lang="ru">Почему приложения нет в Google Play?</span></summary><p><span lang="en">It is an unofficial personal project distributed as an APK file, so Android and Play Protect may show a warning.</span><span lang="ru">Это неофициальный личный проект. Он распространяется APK-файлом, поэтому Android и Play Protect могут показать предупреждение.</span></p></details>
+<details><summary><span lang="en">Can it break if Google changes something?</span><span lang="ru">Может ли оно сломаться, если Google что-то поменяет?</span></summary><p><span lang="en">Yes. The app relies on the Google Photos page layout and button labels. If they change, deleting may stop working until the app is updated.</span><span lang="ru">Да. Приложение опирается на разметку и подписи кнопок Google Фото. Если они изменятся, удаление может перестать проходить, пока приложение не обновят.</span></p></details>
 </div>
 </section>
 
 <section class="band end">
 <div class="wrap">
-<h2>Наведите порядок в галерее</h2>
-<a class="btn" href="swipoteka.apk" download>Скачать APK</a>
-<p class="meta">Версия __VERSION__ · __SIZE__ · Android 7.0+ · бесплатно</p>
+<h2><span lang="en">Tidy up your gallery</span><span lang="ru">Наведите порядок в галерее</span></h2>
+<a class="btn" href="swipoteka.apk" download><span lang="en">Download APK</span><span lang="ru">Скачать APK</span></a>
+<p class="meta"><span lang="en">Version __VERSION__ · __SIZE__ KB · Android 7.0+ · free</span><span lang="ru">Версия __VERSION__ · __SIZE__ КБ · Android 7.0+ · бесплатно</span></p>
 </div>
 </section>
 </main>
 
 <footer>
 <div class="wrap">
-<p><a href="https://github.com/DCDie/photos-swipe">Исходный код на GitHub</a> · <a href="https://dcdie.github.io/swipoteka/">Версия для iPhone</a></p>
-<p>SHA-256: <code>__SHA256__</code><br>Сборка __DATE__, коммит __COMMIT__</p>
-<p>Неофициальное приложение: не связано с Google и не одобрено им.</p>
+<p><a href="https://github.com/DCDie/photos-swipe"><span lang="en">Source code on GitHub</span><span lang="ru">Исходный код на GitHub</span></a> · <a href="https://dcdie.github.io/swipoteka/"><span lang="en">iPhone version</span><span lang="ru">Версия для iPhone</span></a></p>
+<p>SHA-256: <code>__SHA256__</code><br><span lang="en">Built __DATE__, commit __COMMIT__</span><span lang="ru">Сборка __DATE__, коммит __COMMIT__</span></p>
+<p><span lang="en">Unofficial app: not affiliated with or endorsed by Google.</span><span lang="ru">Неофициальное приложение: не связано с Google и не одобрено им.</span></p>
 </div>
 </footer>
-<a class="btn sticky" id="sticky" href="swipoteka.apk" download hidden>Скачать APK</a>
+<a class="btn sticky" id="sticky" href="swipoteka.apk" download hidden><span lang="en">Download APK</span><span lang="ru">Скачать APK</span></a>
 
 <script>
 (function () {
-  var cards = [['sunset', '12 июля'], ['sea', '3 августа'], ['cat', '19 сентября'], ['city', '7 октября'],
-    ['forest', '22 мая'], ['balloons', '1 июня'], ['coffee', '14 ноября'], ['receipt', '28 ноября']];
+  var cards = [['sunset', 'Jul 12', '12 июля'], ['sea', 'Aug 3', '3 августа'], ['cat', 'Sep 19', '19 сентября'], ['city', 'Oct 7', '7 октября'],
+    ['forest', 'May 22', '22 мая'], ['balloons', 'Jun 1', '1 июня'], ['coffee', 'Nov 14', '14 ноября'], ['receipt', 'Nov 28', '28 ноября']];
+  function both(en, ru) { return '<span lang="en">' + en + '</span><span lang="ru">' + ru + '</span>'; }
   var stage = document.getElementById('stage'), demo = document.getElementById('demo');
   var still = matchMedia('(prefers-reduced-motion: reduce)');
   var next = 0, n = [0, 0], busy = false, drag = null, touched = false, top, under;
 
   function make() {
     var c = cards[next++ % cards.length], d = document.createElement('div'), src = 'img/scenes/' + c[0] + '.svg';
-    d.innerHTML = '<img class="blur" alt="" src="' + src + '"><img class="photo" alt="Пример фото" src="' + src + '">' +
-      '<div class="cap">' + c[1] + '</div><div class="tintc"></div><div class="stamp sdel">УДАЛИТЬ</div><div class="stamp skeep">ОСТАВИТЬ</div>';
+    d.innerHTML = '<img class="blur" alt="" src="' + src + '"><img class="photo" alt="' + (document.documentElement.lang === 'ru' ? 'Пример фото' : 'Sample photo') + '" data-en="Sample photo" data-ru="Пример фото" src="' + src + '">' +
+      '<div class="cap">' + both(c[1], c[2]) + '</div><div class="tintc"></div><div class="stamp sdel">' + both('DELETE', 'УДАЛИТЬ') + '</div><div class="stamp skeep">' + both('KEEP', 'ОСТАВИТЬ') + '</div>';
     stage.prepend(d);
     return d;
   }
@@ -239,7 +276,7 @@ footer{padding-bottom:96px}
     paint(dir * stage.clientWidth * 1.4, 0);
     under.className = 'card';
     n[dir < 0 ? 0 : 1]++;
-    document.getElementById('count').textContent = 'Удалено: ' + n[0] + ' · Оставлено: ' + n[1];
+    document.querySelectorAll('#count [data-n]').forEach(function (b) { b.textContent = n[b.dataset.n]; });
     setTimeout(function () {
       stage.classList.remove('back');
       top.remove(); top = under; under = make(); under.className = 'card under';

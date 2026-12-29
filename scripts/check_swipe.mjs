@@ -14,6 +14,15 @@ assert.deepEqual(parseLabel(`Видео${n}– Альбомная ориента
 assert.deepEqual(parseLabel(`Стопка фотографий${n}– Вертикальная ориентация – 28 сент. 2026 г., 16:23:15 – 2${n}фото в серии`),
   { video: false, date: '28 сент. 2026 г.', stack: 2 });
 
+const nn = '\u202f';
+assert.deepEqual(parseLabel(`Photo - Portrait - Sep${n}28, 2026, 7:44:33${nn}PM`), { video: false, date: `Sep${n}28, 2026`, stack: 0 });
+assert.deepEqual(parseLabel(`Video – Landscape – May${nn}3, 2025, 10:00:00${nn}AM`), { video: true, date: `May${nn}3, 2025`, stack: 0 });
+
+// английская половина каждой пары L('ru', 'en') — без кириллицы
+const pairs = [...readFileSync(new URL('../res/raw/swipe.js', import.meta.url), 'utf8').matchAll(/\bL\((?:'[^']*'|item\.label), '([^']*)'\)/g)];
+assert.ok(pairs.length > 50);
+assert.deepEqual(pairs.map((m) => m[1]).filter((en) => /[а-яё]/i.test(en)), []);
+
 assert.equal(bigUrl('https://x/pw/abc=w200-h200-no?authuser=0'), 'https://x/pw/abc=s1600-k-rw-no?authuser=0');
 
 assert.equal(pickChoice(true, ['Все фото (2)', 'Только текущее фото']), 1);

@@ -109,4 +109,4 @@ jobs:
           mv App.apk swipoteka.apk
           cp swipoteka.apk photos-swipe.apk # старое имя: внешние ссылки должны работать
           gh release create "v$VERSION" swipoteka.apk photos-swipe.apk --target "$GITHUB_SHA" --generate-notes \
-            --notes "Установка: скачайте swipoteka.apk на телефон (Android 7.0+), откройте файл и разрешите установку из этого источника."
+            --notes "Install: download swipoteka.apk on your phone (Android 7.0+), open it and allow installs from this source. Установка: скачайте swipoteka.apk на телефон (Android 7.0+), откройте файл и разрешите установку из этого источника."
