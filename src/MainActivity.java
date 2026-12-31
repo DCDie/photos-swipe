@@ -22,6 +22,17 @@ public class MainActivity extends Activity {
     private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable coverTimeout = this::hideCover; // страховка: пользователь не должен застрять
 
+    String version() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (android.content.pm.PackageManager.NameNotFoundException e) { return ""; }
+    }
+
+    void pushUpdate() {
+        String v = Updater.version;
+        if (v == null || isDestroyed()) return;
+        web.evaluateJavascript("window.__gsUpdate&&window.__gsUpdate('" + v + "')", null); // формат v проверен в Updater
+    }
+
     // инжектим только в сам Google Photos: на accounts.google.com наш оверлей закрывал форму входа
     static boolean isPhotos(String url) {
         return url != null && "photos.google.com".equals(android.net.Uri.parse(url).getHost());
@@ -220,6 +231,20 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        Updater.resume(this);
+        Updater.check(this);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        Updater.shown = this;
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (Updater.shown == this) Updater.shown = null;
     }
 
     @Override
@@ -236,7 +261,16 @@ public class MainActivity extends Activity {
         Bridge(MainActivity a) { act = a; }
         @android.webkit.JavascriptInterface
         public void ready() {
-            act.runOnUiThread(act::hideCover);
+            act.runOnUiThread(() -> {
+                act.hideCover();
+                act.pushUpdate(); // страница загрузилась после скачивания
+            });
+        }
+
+        // вызывается и со страниц Google: без аргументов, ставит только уже скачанное и проверенное
+        @android.webkit.JavascriptInterface
+        public void update() {
+            act.runOnUiThread(() -> Updater.update(act));
         }
 
         @android.webkit.JavascriptInterface
@@ -317,7 +351,7 @@ public class MainActivity extends Activity {
             byte[] all = bos.toByteArray();
             if (all.length == 0) return;
             // язык — той же строкой кода, что и скрипт: задан до запуска на любом пути инъекции
-            try { view.evaluateJavascript("window.__gsLang='" + act.getString(R.string.lang) + "';\n" + new String(all, "UTF-8"), null); }
+            try { view.evaluateJavascript("window.__gsLang='" + act.getString(R.string.lang) + "';window.__gsVer='" + act.version() + "';\n" + new String(all, "UTF-8"), null); }
             catch (Throwable t) { }
         }
     }

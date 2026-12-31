@@ -48,6 +48,7 @@ The app was previously called Photos Swipe: an installed copy updates in place a
 - Only moves photos to the Google Photos trash, never deletes permanently. Open the trash in the app to view and restore.
 - Keeps a list of the photos you kept, so you can still send one to the trash.
 - Saves progress on the phone, so you can continue later.
+- Finds and downloads new versions from GitHub releases; you install them with one tap.
 - English or Russian, following the phone language (Android 13+ also lets you pick it per app in system settings).
 
 ## Install
@@ -59,7 +60,7 @@ The app was previously called Photos Swipe: an installed copy updates in place a
 
 ## Privacy
 
-You sign in on Google's own page inside the app. The app has no servers or analytics of its own, and the source code is here. It opens Google Photos inside itself and presses the same buttons you would, so to Google it is your usual sign-in and your own actions.
+You sign in on Google's own page inside the app. The app has no servers or analytics of its own, and the source code is here. It opens Google Photos inside itself and presses the same buttons you would, so to Google it is your usual sign-in and your own actions. Besides Google, it only contacts GitHub to check for a newer version and download it.
 
 ## FAQ
 
@@ -138,6 +139,7 @@ Open source under the [MIT](LICENSE) license.
 - Корзина открывается прямо в приложении: можно посмотреть и вернуть фото.
 - Список оставленных фото: откройте любое и, если передумали, отправьте в корзину.
 - Прогресс сохраняется на телефоне — можно прерваться и продолжить позже.
+- Само находит и скачивает новые версии из релизов на GitHub; установка — в одно нажатие.
 
 ### Установка
 
@@ -151,7 +153,7 @@ Open source under the [MIT](LICENSE) license.
 <details>
 <summary><b>Это безопасно?</b></summary>
 
-Вход выполняется на странице самого Google. У приложения нет своих серверов и аналитики, а исходный код лежит здесь, на GitHub, — можно посмотреть, что оно делает.
+Вход выполняется на странице самого Google. У приложения нет своих серверов и аналитики, а исходный код лежит здесь, на GitHub, — можно посмотреть, что оно делает. Кроме Google, оно обращается только к GitHub: проверить и скачать новую версию.
 </details>
 
 <details>
@@ -207,6 +209,7 @@ flowchart LR
 ```
 photos-swipe/
 ├── src/MainActivity.java      # WebView, заставка, вырез камеры, клавиатура, «назад», выход
+├── src/Updater.java           # обновление из релизов GitHub
 ├── res/raw/swipe.js           # весь интерфейс и логика
 ├── res/mipmap-*/              # иконки
 ├── res/values*/, drawable/    # тема, системный сплэш и строки (values — английские, values-ru — русские)
@@ -217,7 +220,7 @@ photos-swipe/
 ├── scripts/check_swipe.mjs    # самопроверка чистых функций (node)
 ├── site/                      # шаблон страницы на GitHub Pages (EN/RU), картинки в img/
 ├── .github/workflows/         # сборка, релиз и публикация
-└── AndroidManifest.xml        # версия, minSdk 24, targetSdk 34
+└── AndroidManifest.xml        # версия, minSdk 24, targetSdk 35
 ```
 
 #### Сборка (без Gradle, вручную через SDK)

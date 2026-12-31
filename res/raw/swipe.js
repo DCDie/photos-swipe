@@ -34,8 +34,30 @@
     function clamp(x, content, screen) { var max = Math.max(0, (content * s - screen) / 2); return Math.min(max, Math.max(-max, x)) || 0; }
     return { s: s, x: clamp(px - (px - v.x) * k + dx, box.cw, box.w), y: clamp(py - (py - v.y) * k + dy, box.ch, box.h) };
   }
+  // no — аккаунт, в котором старую запись без acc не нашли
+  function belongs(item, me) { return item.acc ? item.acc === me : item.no !== me; }
+  // списки под текущий аккаунт: чужое — в other (del — ждало удаления), своё возвращается; из повторов по id главный pending
+  function partition(pending, queue, other, me) {
+    if (!me) return { pending: pending, queue: queue, other: other };
+    var seen = {}, out = { pending: [], queue: [], other: [] };
+    function place(item, del) {
+      if (seen[item.id]) return;
+      seen[item.id] = 1;
+      delete item.del; delete item.tries;
+      if (belongs(item, me)) return (del ? out.pending : out.queue).push(item);
+      if (del) item.del = true;
+      out.other.push(item);
+    }
+    pending.forEach(function (x) { place(x, true); });
+    other.forEach(function (x) { if (x.del) place(x, true); });
+    queue.forEach(function (x) { place(x, false); });
+    other.forEach(function (x) { place(x, false); });
+    return out;
+  }
+  // только точный текст уведомления: в подписи пользователя такие слова тоже бывают
+  function isMissing(text) { return /^(фото|видео|объект)\s+не\s+найден[оа]?\.?$/i.test(String(text).trim()); }
   if (typeof window === 'undefined') {
-    module.exports = { parseLabel: parseLabel, bigUrl: bigUrl, pickChoice: pickChoice, pickNotice: pickNotice, pickRestore: pickRestore, decide: decide, zoomView: zoomView };
+    module.exports = { belongs: belongs, partition: partition, isMissing: isMissing, parseLabel: parseLabel, bigUrl: bigUrl, pickChoice: pickChoice, pickNotice: pickNotice, pickRestore: pickRestore, decide: decide, zoomView: zoomView };
     return;
   }
 
@@ -83,6 +105,8 @@
   store.kept = store.kept || {}; store.done = store.done || {};
   var pending = load('gs_pending', []).filter(function (x) { return x && x.id && !store.done[x.id]; });
   var queue = load('gphoto_q_v1', []);
+  // отложенное из другого аккаунта: ждёт, пока в него войдут
+  var other = load('gs_other', []).filter(function (x) { return x && x.id && !store.done[x.id] && !store.kept[x.id]; });
   // миграция старого списка id «на удаление»
   load('gs_pending_chain', []).forEach(function (id) {
     if (store.done[id] || store.kept[id] || pending.some(function (p) { return p.id === id; })) return;
@@ -98,6 +122,7 @@
   function saveStore() { put('gphoto_swipe_v1', store); }
   function savePending() { put('gs_pending', pending); }
   function saveQueue() { put('gphoto_q_v1', queue); }
+  function saveOther() { put('gs_other', other); }
   savePending();
   // «В корзину» из оставленных прервали между двумя записями: очередь на удаление главнее
   if (pending.filter(function (p) { return store.kept[p.id]; }).map(function (p) { delete store.kept[p.id]; }).length) saveStore();
@@ -106,6 +131,36 @@
   saveQueue();
 
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  // ===== аккаунт =====
+  // null — ещё не знаем (удаление и скан ждут), '' — так и не узнали, списки не делим
+  var ME = null;
+  // скрипт запускается на onPageStarted — данных страницы может ещё не быть
+  async function whoAmI() {
+    for (var i = 0; i < 100; i++) {
+      var data = window.WIZ_global_data, id = data && data.S06Grb;
+      if (/^\d+$/.test(id)) return String(id);
+      await sleep(100);
+    }
+    return '';
+  }
+  function asideNotice() {
+    if (sessionStorage.getItem('gs_aside')) return;
+    sessionStorage.setItem('gs_aside', '1');
+    toast(L('Фото из другого аккаунта отложены: они вернутся, когда вы войдёте в него', 'Photos from another account are set aside: they’ll return when you sign in to it'));
+  }
+  function account() {
+    var last = get('gs_me');
+    if (last && last !== ME) set('gs_scan_y', 0);
+    set('gs_me', ME);
+    var r = partition(pending, queue, other, ME);
+    var moved = r.other.some(function (x) { return other.indexOf(x) === -1; });
+    // сначала пишем туда, куда переносим: обрыв между записями ничего не теряет, повторы уберёт следующий разбор
+    put('gs_other', other.concat(r.other));
+    pending = r.pending; queue = r.queue; savePending(); saveQueue();
+    other = r.other; saveOther();
+    if (moved) asideNotice();
+  }
 
   // ===== картинки и даты оставленных =====
   // IndexedDB, а не localStorage: квота не должна угрожать прогрессу. Сбой не смертелен, свайпы его не ждут
@@ -130,7 +185,7 @@
   }
 
   // ===== воркер удаления =====
-  var working = false, stopped = false;
+  var working = false, stopped = false, signedOut = false;
   var AUTH = 'auth';
 
   function makeFrame(path) {
@@ -167,6 +222,11 @@
   function at(path, kind, id) { return (path + '/').indexOf('/' + kind + '/' + id + '/') !== -1; }
   function visible(el) { return el.offsetWidth > 0 && el.ownerDocument.defaultView.getComputedStyle(el).visibility !== 'hidden'; }
   function all(root, sel) { return Array.prototype.filter.call(root.querySelectorAll(sel), visible); }
+  function missing(d) {
+    return /не\s+найден/i.test(d.body.textContent) && Array.prototype.some.call(d.body.querySelectorAll('*'), function (el) {
+      return !el.firstElementChild && el.tagName !== 'TEXTAREA' && isMissing(el.textContent) && visible(el);
+    });
+  }
   function popup(d) {
     var boxes = all(d, '[role=dialog],[role=alertdialog],[role=menu]');
     for (var i = 0; i < boxes.length; i++) {
@@ -201,10 +261,11 @@
       function button(s) { return all(s.d, 'button[aria-label="В корзину"]')[0]; }
       var state = await watch(f, 15000, function (s) {
         if (at(s.path, 'trash', id)) return 'trashed';
+        if (missing(s.d)) return 'missing';
         if (at(s.path, 'photo', id) && button(s)) return 'ready';
       });
       step(state || 'no button');
-      if (state !== 'ready') return state === 'trashed';
+      if (state !== 'ready') return state === 'missing' ? state : state === 'trashed';
       look(f).w.performance.setResourceTimingBufferSize(3000);
       var p = null;
       // повторный тап закрыл бы открытый попап, поэтому только когда его не видно
@@ -212,8 +273,10 @@
         var s = look(f), b = s && button(s);
         if (!b || !tap(f, b, id)) break;
         tapped = true;
-        p = await watch(f, 1500, function (s) { return popup(s.d); });
+        // уведомление «не найдено» приходит позже самой кнопки
+        p = await watch(f, 1500, function (s) { return popup(s.d) || (missing(s.d) && 'missing'); });
       }
+      if (p === 'missing') return p;
       if (!p) { step('no popup'); return false; }
       function texts(p) { return p.els.map(function (e) { return e.textContent.trim(); }); }
       function trashed(s) {
@@ -241,11 +304,11 @@
       ok = !!(await withFrame(id, function (f) { return watch(f, 8000, function (s) { return at(s.path, 'trash', id); }); }));
       step('verify ' + ok);
     }
-    step(ok ? 'OK' : 'FAIL');
+    step(ok === 'missing' ? ok : ok ? 'OK' : 'FAIL');
     return ok;
   }
   async function worker() {
-    if (working || stopped) return;
+    if (working || stopped || ME === null) return;
     working = true;
     try {
       while (pending.length && !stopped) {
@@ -256,11 +319,28 @@
           if (e === AUTH) {
             stopped = true; pushLog('DEL', 'сессия истекла');
             if (!sessionStorage.getItem('gs_reloaded')) { sessionStorage.setItem('gs_reloaded', '1'); flushLog(); location.reload(); }
+            else {
+              signedOut = true; update();
+              toast(L('Google просит войти заново. Удаление остановлено', 'Google asks you to sign in again. Deleting has stopped'));
+            }
             break;
           }
           pushLog('ERR', 'worker: ' + (e && e.message || e));
         }
+        if (ok === 'missing') {
+          if (ME && !item.acc) { // чьё фото, неизвестно: откладываем, а не удаляем по кругу
+            item.no = ME; item.del = true; delete item.tries;
+            other.push(item); saveOther();
+            pending.shift(); savePending();
+            asideNotice(); update();
+            continue;
+          }
+          // своё фото, которого уже нет: верим только со второго раза
+          ok = !!ME && item.acc === ME && !!item.missed;
+          if (ME) item.missed = 1;
+        }
         if (ok) {
+          sessionStorage.removeItem('gs_reloaded'); // следующему истечению сессии — своя перезагрузка
           store.done[item.id] = 1; saveStore();
           pending.shift(); savePending();
         } else if (!navigator.onLine) {
@@ -380,24 +460,29 @@
   function collect() {
     var byId = new Map(queue.map(function (q) { return [q.id, q]; }));
     pending.forEach(function (p) { byId.set(p.id, null); });
-    var changed = false;
+    var aside = new Map(other.map(function (x) { return [x.id, x]; }));
+    var changed = false, back = false;
     document.querySelectorAll('a[href*="/photo/"]').forEach(function (a) {
       var m = a.getAttribute('href').match(/\/photo\/([A-Za-z0-9_-]+)/);
       if (!m || store.done[m[1]] || store.kept[m[1]]) return;
-      var id = m[1], item = byId.get(id);
+      var id = m[1], item = byId.get(id), held = aside.get(id);
+      // отложенное нашлось в этой сетке — значит, оно из этого аккаунта
+      if (held) { if (ME) { held.acc = ME; back = true; } return; }
       if (item === null) return;
       var label = a.getAttribute('aria-label') || '', thumb = thumbOf(a);
       if (!item) {
-        item = { id: id, thumb: thumb, video: false };
+        item = { id: id, thumb: thumb, video: false, acc: ME };
         queue.push(item); byId.set(id, item); found++; changed = true;
       }
+      if (ME && !item.acc) { item.acc = ME; changed = true; }
       if (thumb && item.thumb !== thumb) { item.thumb = thumb; changed = true; }
       if (label && item.label !== label) { item.label = label; item.video = parseLabel(label).video; changed = true; }
     });
+    if (back) { account(); worker(); }
     return changed;
   }
   async function scan() {
-    if (scanning) return;
+    if (scanning || ME === null) return;
     scanning = true; found = 0; update();
     var dirty = false, saved = Date.now();
     pushLog('SCAN', 'start y=' + get('gs_scan_y'));
@@ -504,6 +589,9 @@
     '.gs-count{font-size:17px;font-weight:600}',
     '.gs-sub,.gs-muted{color:#9aa3af;font-size:12px}',
     '#gs-app .gs-ibtn{width:44px;height:44px;border-radius:22px;display:flex;align-items:center;justify-content:center;flex:none}',
+    '.gs-upd{flex:none;display:flex;align-items:center;gap:8px;margin:0 16px 8px;padding:4px 4px 4px 16px;border-radius:28px;background:#16181c;border:1px solid #23272e}',
+    '.gs-upd span{flex:1;min-width:0}',
+    '#gs-app .gs-upd .gs-btn{min-height:44px;padding:0 16px}',
     '.gs-stage{flex:1;position:relative;margin:0 16px;min-height:0;touch-action:none}',
     '.gs-card{position:absolute;inset:0;border-radius:24px;overflow:hidden;background:#16181c;border:1px solid #23272e;touch-action:none}',
     '.gs-top{z-index:2}',
@@ -582,10 +670,23 @@
   }
   var APP = '<div class="gs-main"><header class="gs-head"><div aria-live="polite"><div class="gs-count" id="gs-count"></div><div class="gs-sub" id="gs-sub"></div></div>' +
     '<button class="gs-ibtn" data-act="menu" aria-label="' + L('Меню', 'Menu') + '">' + I_DOTS + '</button></header>' +
+    '<div class="gs-upd" id="gs-upd" role="status" hidden><span></span><button class="gs-btn gs-primary" data-act="update">' + L('Обновить', 'Update') + '</button>' +
+    '<button class="gs-ibtn" data-act="updclose" aria-label="' + L('Закрыть', 'Close') + '">' + I_X + '</button></div>' +
     '<div class="gs-stage" id="gs-stage">' + CARD + CARD +
     '<div class="gs-state" id="gs-state" aria-live="polite" hidden><div class="gs-spin"></div><div id="gs-statetext"></div><button class="gs-btn gs-primary" data-act="rescan">' + L('Найти новые фото', 'Find new photos') + '</button></div></div>' +
     '<div class="gs-actions">' + roundBtn('left', 'gs-red', I_TRASH, L('Удалить', 'Delete')) + roundBtn('right', 'gs-green', I_CHECK, L('Оставить', 'Keep')) + '</div></div>' +
     '<div class="gs-toast" id="gs-toast" role="status" hidden></div>';
+
+  // о скачанном и проверенном обновлении сообщает MainActivity — иногда раньше, чем построен интерфейс
+  var newVer = '';
+  function updateBar() {
+    var bar = app && q('#gs-upd');
+    if (!bar || !newVer || sessionStorage.getItem('gs_upd_closed')) return;
+    var text = L('Доступна версия ', 'Update available: ') + newVer;
+    if (bar.firstChild.textContent !== text) bar.firstChild.textContent = text; // иначе читалка повторяла бы при каждом вызове
+    bar.hidden = false;
+  }
+  window.__gsUpdate = function (v) { if (/^[0-9.]+$/.test(v)) { newVer = v; updateBar(); } };
 
   var app, main, stage, topCard, underCard, viewer = null, sheet = null, logBox = null, listBox = null, onb = null, toastTimer = 0, busy = false, drag = null;
   function q(sel) { return app.querySelector(sel); }
@@ -602,12 +703,13 @@
   }
   function update() {
     q('#gs-count').textContent = queue.length + L(' в очереди', ' left');
-    q('#gs-sub').textContent = [scanning ? L('Собираю… ', 'Collecting… ') + found : '', pending.length ? L('Удаляется ', 'Deleting ') + pending.length : ''].filter(Boolean).join(' · ');
+    var collecting = scanning || ME === null;
+    q('#gs-sub').textContent = [signedOut ? L('Удаление остановлено: войдите заново', 'Deleting stopped: sign in again') : '', scanning ? L('Собираю… ', 'Collecting… ') + found : '', pending.length ? L('Удаляется ', 'Deleting ') + pending.length : ''].filter(Boolean).join(' · ');
     var st = q('#gs-state');
     st.hidden = queue.length > 0 || !!topCard.gsItem;
-    st.querySelector('.gs-spin').hidden = !scanning;
-    st.querySelector('button').hidden = scanning;
-    q('#gs-statetext').textContent = scanning ? L('Собираю фото…', 'Collecting photos…') : get('gs_scan_y') === 'end' ? L('Всё разобрано', 'All sorted') : L('Фото не найдены', 'No photos found');
+    st.querySelector('.gs-spin').hidden = !collecting;
+    st.querySelector('button').hidden = collecting;
+    q('#gs-statetext').textContent = collecting ? L('Собираю фото…', 'Collecting photos…') : get('gs_scan_y') === 'end' ? L('Всё разобрано', 'All sorted') : L('Фото не найдены', 'No photos found');
     app.querySelectorAll('.gs-round').forEach(function (b) { b.disabled = !topCard.gsItem; });
     trashHint();
   }
@@ -1044,7 +1146,9 @@
     var item = function (a, text, cls) { return '<button class="gs-item ' + (cls || '') + '" data-act="' + a + '">' + text + '</button>'; };
     sheet = node('gs-layer gs-sheetwrap', '<div class="gs-sheet" role="dialog" aria-modal="true" aria-label="' + L('Меню', 'Menu') + '">' +
       item('rescan', L('Найти новые фото', 'Find new photos')) + item('kept', L('Оставленные', 'Kept')) + item('trash', L('Корзина', 'Trash')) + item('log', L('Журнал', 'Log')) + item('askout', L('Выйти из аккаунта', 'Sign out'), 'gs-red') +
-      '<div class="gs-muted">' + L('Удалено: ', 'Deleted: ') + Object.keys(store.done).length + L(' · Оставлено: ', ' · Kept: ') + Object.keys(store.kept).length + '</div></div>');
+      '<div class="gs-muted">' + L('Удалено: ', 'Deleted: ') + Object.keys(store.done).length + L(' · Оставлено: ', ' · Kept: ') + Object.keys(store.kept).length +
+      (other.length ? '<br>' + L('Из другого аккаунта: ', 'From another account: ') + other.length : '') +
+      (window.__gsVer ? '<br>' + L('Версия ', 'Version ') + window.__gsVer : '') + '</div></div>');
     sheet.addEventListener('click', function (e) { if (e.target === sheet) closeSheet(); });
     show(sheet);
   }
@@ -1101,6 +1205,8 @@
     left: function () { act('left'); },
     right: function () { act('right'); },
     menu: openSheet,
+    update: function () { window.AndroidSwipe.update(); },
+    updclose: function () { sessionStorage.setItem('gs_upd_closed', '1'); q('#gs-upd').hidden = true; },
     close: function () { window.__gsBack(); },
     closesheet: closeSheet,
     rescan: function () { closeSheet(); rescan(); },
@@ -1145,9 +1251,16 @@
     var img = topCard.querySelector('.gs-photo'), left = setTimeout(ready, 3000);
     function ready() { if (left && window.AndroidSwipe && window.AndroidSwipe.ready) window.AndroidSwipe.ready(); clearTimeout(left); left = 0; }
     if (img) { img.addEventListener('load', ready); img.addEventListener('error', ready); } else ready();
-    worker();
-    heal();
-    maybeScan();
+    updateBar();
+    whoAmI().then(function (id) {
+      ME = id;
+      pushLog('BOOT', 'аккаунт ' + (id ? 'определён' : 'не определён')); // сам id в журнал не пишем
+      if (ME) account();
+      sync();
+      worker();
+      heal();
+      maybeScan();
+    });
   }
   start();
 })();

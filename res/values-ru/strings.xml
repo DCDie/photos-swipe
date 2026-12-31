@@ -3,4 +3,5 @@
     <string name="lang">ru</string>
     <string name="no_connection">Нет соединения с интернетом</string>
     <string name="retry">Повторить</string>
+    <string name="update_failed">Не удалось обновить</string>
 </resources>

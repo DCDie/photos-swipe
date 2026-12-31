@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const mod = { exports: {} };
 new Function('module', readFileSync(new URL('../res/raw/swipe.js', import.meta.url), 'utf8'))(mod);
-const { parseLabel, bigUrl, pickChoice, pickNotice, pickRestore, decide, zoomView } = mod.exports;
+const { parseLabel, bigUrl, pickChoice, pickNotice, pickRestore, decide, zoomView, belongs, partition, isMissing } = mod.exports;
 
 const n = '\u00a0';
 assert.deepEqual(parseLabel(`Фотография${n}– Вертикальная ориентация${n}– 28${n}сент. 2026${n}г., 19:44:33`),
@@ -51,4 +51,23 @@ assert.deepEqual(zoomView(one, 2, 100, 0, 0, 0, box), { s: 2, x: -100, y: 0 }); 
 assert.equal(zoomView(one, 9, 0, 0, 0, 0, box).s, 5);
 assert.equal(zoomView({ s: 2, x: 0, y: 0 }, 2, 0, 0, 999, 0, box).x, 200); // не дальше края картинки
 assert.deepEqual(zoomView({ s: 3, x: 300, y: 40 }, 0.5, 0, 0, 0, 0, box), one);
+// разделение по аккаунтам
+const ids = (r) => ['pending', 'queue', 'other'].map((k) => r[k].map((x) => x.id).join(''));
+const lists = () => ({ pending: [{ id: 'p', acc: 'A', tries: 2 }], queue: [{ id: 'q', acc: 'A' }, { id: 'b', acc: 'B' }, { id: 'u' }], other: [] });
+let s = lists();
+const inB = partition(s.pending, s.queue, s.other, 'B');
+assert.deepEqual(ids(inB), ['', 'bu', 'pq']);
+assert.deepEqual(inB.other.map((x) => !!x.del), [true, false]);
+assert.deepEqual(ids(partition(inB.pending, inB.queue, inB.other, 'A')), ['p', 'uq', 'b']);
+assert.equal(belongs({ no: 'B' }, 'B'), false); // старую запись без acc в B не нашли
+assert.equal(belongs({ no: 'B' }, 'A'), true);
+assert.deepEqual(ids(partition([], [], [{ id: 'u', no: 'B', del: true }], 'A')), ['u', '', '']);
+// прерванный перенос оставляет повторы
+assert.deepEqual(ids(partition([{ id: 'x', acc: 'A' }], [{ id: 'x', acc: 'A' }, { id: 'y', acc: 'A' }], [{ id: 'x', acc: 'A', del: true }, { id: 'y', acc: 'A', del: true }], 'A')), ['xy', '', '']);
+assert.deepEqual(ids(partition([{ id: 'x', acc: 'A' }], [], [{ id: 'x', acc: 'A', del: true }], 'B')), ['', '', 'x']);
+s = lists();
+assert.deepEqual(ids(partition(s.pending, s.queue, [{ id: 'z', acc: 'A' }], '')), ['p', 'qbu', 'z']);
+
+assert.ok(['Фото не найдено', ' Видео не найдено. ', 'Объект не найден', `Фото${n}не найдено`].every(isMissing));
+assert.ok(!['Фото не найдено на даче', 'Ничего не найдено', 'Фото'].some(isMissing));
 console.log('check_swipe: OK');

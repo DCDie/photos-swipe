@@ -23,7 +23,7 @@ mkdir -p classes dex gen out
 
 "$BT/aapt2" compile --dir res -o compiled.zip
 "$BT/aapt2" link -I "$AJ" --manifest AndroidManifest.xml -R compiled.zip --auto-add-overlay --java gen \
-  -o out/base.apk --min-sdk-version 24 --target-sdk-version 34 \
+  -o out/base.apk --min-sdk-version 24 --target-sdk-version 35 \
   $([ "${DEBUG:-}" = 1 ] && echo --debug-mode)
 javac --release 11 -cp "$AJ" -d classes src/*.java "gen/$PKG/R.java"
 "$BT/d8" --lib "$AJ" --output dex classes/$PKG/*.class
